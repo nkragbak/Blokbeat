@@ -110,55 +110,46 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
 #small p{margin:0 0 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){h1{font-size:28px}}
+main,header .in{max-width:1220px;margin:auto}
+header .in{padding:16px;gap:16px}h1{margin-right:auto}
+#play{color:#16171d}#play:before{content:"▶  "}#play.on:before{content:"■  "}
+#record:before{content:"●  ";color:#ff675b}
+main{padding-top:22px}.tabbar{flex-direction:row-reverse;justify-content:space-between;align-items:center}
+.tabw .ms{display:none}.tabw{padding:0}.tab{font-weight:650}
+.tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}
+.tip{margin:0 0 18px;font-size:16px;color:var(--mute)}.tip b{color:var(--ink)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:none;padding:15px 6px;font-weight:650}summary:after{content:"＋";float:right}details[open] summary:after{content:"−"}
+.inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
+#more{margin-top:24px;border-top:1px solid var(--line)}
+#clear{background:transparent;border:1px solid var(--line)}
+@media(max-width:850px){.tabbar{flex-wrap:wrap-reverse;justify-content:flex-start}.tabs{max-width:100%}}
 </style>
 </head>
 <body>
 <header><div class="in">
   <h1><img src="assets/logo.svg" width="34" height="34" alt="">Blok<span>beat</span></h1>
   <button id="play" aria-label="Afspil eller stop (mellemrum)">Afspil</button>
-  <label>Tempo <input id="bpm" type="number" min="50" max="200" value="100"></label>
-  <label>Swing <input id="swing" type="range" min="0" max="60" value="0"></label>
-  <label>Toneart <select id="root"></select></label>
-  <select id="scale" aria-label="Skala"></select>
-  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label>
-  <select id="mode" aria-label="Afspilning"><option value="pattern">Loop mønster</option><option value="song">Afspil sang</option></select>
-</div></header>
+  <label>Tempo <input id="bpm" type="number" min="50" max="200" value="100"></label><button id="record" aria-controls="recording" aria-expanded="false">Optag</button></div></header>
 
 <main>
-  <div class="tabbar"><span class="seg" role="group" aria-label="Visning"><button id="vSingle" aria-pressed="true" title="Vis ét spor ad gangen (V)">Ét spor</button><button id="vStack" aria-pressed="false" title="Vis alle spor under hinanden (V)">Stablet</button></span><div class="tabs" id="tabs" role="tablist"></div></div>
+<p class="tip"><b>Tryk på Afspil, og prøv dig frem.</b> Klik på et felt for at tilføje en lyd. Klik igen for at fjerne den.</p>
+  <div class="tabbar"><span class="seg" role="group" aria-label="Visning"><button id="vSingle" aria-pressed="true" title="Vis ét spor ad gangen (V)">Ét spor</button><button id="vStack" aria-pressed="false" title="Vis alle spor under hinanden (V)">Alle spor</button></span><div class="tabs" id="tabs" role="tablist"></div></div>
   <div id="gridwrap">
     <div id="lscroll"><div id="labels"><canvas id="lab"></canvas></div></div>
     <div id="scroller"><canvas id="grid" tabindex="0" aria-label="Nodegitter. Klik for at sætte en node, træk for at gøre den længere, og klik på en node for at fjerne den."></canvas><div id="empty">Optag eller importér en lyd længere nede, så dukker den op her som en række, du kan spille på i gitteret.</div></div>
   </div>
   <div class="tools">
-    <div class="row">
-      <button id="tDraw" class="on" title="Tegn (T)">Tegn</button>
-      <button id="tVel" title="Styrke (S)">Styrke</button>
-      <button id="tSel" title="Markér (M)">Markér</button>
-      <button id="chord" hidden>Akkordtilstand</button>
-      <select id="inst" aria-label="Lyd til nye noder" title="Lyd til nye noder"></select><button id="instAll" title="Giv alle noder i sporet denne lyd, i alle mønstre">Brug på hele sporet</button>
+    <div class="row">      <select id="inst" aria-label="Lyd til nye noder" title="Lyd til nye noder"></select><button id="instAll" title="Giv alle noder i sporet denne lyd, i alle mønstre">Brug på hele sporet</button>
     </div>
     <div class="row">
-      <button id="undo" title="Fortryd (Ctrl Z)">Fortryd</button><button id="redo" title="Gendan (Ctrl Shift Z)">Gendan</button>
-      <button id="clear">Ryd spor</button><button id="clearAll">Ryd alle spor</button>
-    </div>
+      <button id="undo" title="Fortryd (Ctrl Z)">Fortryd</button><button id="redo" title="Gendan (Ctrl Shift Z)">Gendan</button><button id="clear">Ryd spor</button>    </div>
   </div>
-  <div class="tools row" id="selbar" hidden>
-    <span class="seg" role="group" aria-label="Markeringen gælder"><button id="scTrack" aria-pressed="true">Dette spor</button><button id="scAll" aria-pressed="false">Alle spor</button></span>
-    <button id="sDup">Gentag <kbd>Ctrl D</kbd></button><button id="sCopy">Kopiér <kbd>Ctrl C</kbd></button><button id="sPaste">Indsæt <kbd>Ctrl V</kbd></button><button id="sDel">Slet <kbd>Delete</kbd></button><button id="sInst" title="Giv noderne i markeringen den valgte lyd">Skift lyd</button>
-    <span class="note" id="selInfo" style="margin:0">Træk hen over gitteret for at markere et område.</span>
-  </div>
-  <div class="tools">
-    <div class="pats"><span class="note" style="margin:0">Mønstre</span><span id="pats" class="pats"></span><button id="addPat" title="Kopiér dette mønster til et nyt">+ Kopiér</button></div>
-  </div>
-  <div class="tools">
-    <div class="pats"><span class="note" style="margin:0" title="Rækkefølgen af mønstre, som spilles, når du vælger Afspil sang">Sang</span><span id="song" class="pats"></span><span id="songAdd" class="pats"></span><span class="note" style="margin:0">Rækkefølgen, som “Afspil sang” spiller. × fjerner, + tilføjer sidst.</span></div>
-  </div>
-
-  <div class="cols">
+<div id="more">
+<details id="recording"><summary>Optagelse</summary>
+<div class="inside">
     <div class="card"><section>
-      <h2>Optagelse &amp; samples</h2>
-      <p class="sub">Optag med mikrofonen, eller importér en lydfil. Hver lyd bliver et sample på sporet Samples, og du kan også spille på den som melodiinstrument.</p>
+      <h2>Optagelse og egne lyde</h2>
+      <p class="sub">Optag med mikrofonen, eller importér en lydfil. Hver lyd vises på sporet Egne lyde, og du kan også spille på den som melodiinstrument.</p>
       <div class="btns">
         <button id="recFree" class="prim">Optag en lyd</button>
         <button id="recLoop">Optag over loopet</button>
@@ -168,8 +159,40 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
       <div id="recInfo" class="note">“Optag over loopet” tæller én takt for og optager derefter præcis én gang gennem mønstret, så optagelsen passer i tiden.</div>
       <div id="micWarn" class="warn"></div>
       <div id="samples"></div>
-    </section></div>
-
+    </section></div></div></details>
+<details id="musicSettings"><summary>Musikindstillinger</summary>
+<div class="inside">
+<div class="row">  <label>Swing <input id="swing" type="range" min="0" max="60" value="0"></label>
+  <label>Toneart <select id="root"></select></label>
+  <select id="scale" aria-label="Skala"></select>
+  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div></div></details>
+<details id="editTools"><summary>Redigering</summary>
+<div class="inside">
+<div class="row">      <button id="tDraw" class="on" title="Tegn (T)">Tegn</button>
+      <button id="tVel" title="Styrke (S)">Styrke</button>
+      <button id="tSel" title="Markér (M)">Markér</button>
+      <button id="chord" hidden>Akkordtilstand</button></div>  <div class="tools row" id="selbar" hidden>
+    <span class="seg" role="group" aria-label="Markeringen gælder"><button id="scTrack" aria-pressed="true">Dette spor</button><button id="scAll" aria-pressed="false">Alle spor</button></span>
+    <button id="sDup">Gentag <kbd>Ctrl D</kbd></button><button id="sCopy">Kopiér <kbd>Ctrl C</kbd></button><button id="sPaste">Indsæt <kbd>Ctrl V</kbd></button><button id="sDel">Slet <kbd>Delete</kbd></button><button id="sInst" title="Giv noderne i markeringen den valgte lyd">Skift lyd</button>
+    <span class="note" id="selInfo" style="margin:0">Træk hen over gitteret for at markere et område.</span>
+  </div></div></details>
+<details id="patternsPanel"><summary>Mønstre og sang</summary>
+<div class="inside">
+  <select id="mode" aria-label="Afspilning"><option value="pattern">Gentag mønster</option><option value="song">Afspil sang</option></select>  <div class="tools">
+    <div class="pats"><span class="note" style="margin:0">Mønstre</span><span id="pats" class="pats"></span><button id="addPat" title="Kopiér dette mønster til et nyt">+ Kopiér</button></div>
+  </div>
+  <div class="tools">
+    <div class="pats"><span class="note" style="margin:0" title="Rækkefølgen af mønstre, som spilles, når du vælger Afspil sang">Sang</span><span id="song" class="pats"></span><span id="songAdd" class="pats"></span><span class="note" style="margin:0">Rækkefølgen, som “Afspil sang” spiller. × fjerner, + tilføjer sidst.</span></div>
+  </div><button id="clearAll">Ryd aktuelt mønster</button></div></details>
+<details id="mixerPanel"><summary>Mixer</summary>
+<div class="inside">
+  <section>
+    <h2>Mixer</h2>
+    <p class="sub">Afbalancér sporene, og tilføj reverb og delay.</p>
+    <div class="mix" id="mix"></div>
+  </section></div></details>
+<details id="filesPanel"><summary>Åbn og gem</summary>
+<div class="inside">
     <div class="card"><section>
       <h2>Import &amp; eksport</h2>
       <p class="sub">Hent lyd, MIDI-filer eller et gemt projekt ind, eller slip en fil hvor som helst på siden.</p>
@@ -181,7 +204,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
         <label>Eksportér <select id="what"><option value="pattern">Dette mønster, 2 gange</option><option value="song">Hele sangen</option></select></label>
       </div>
       <div class="btns">
-        <button id="xWav">WAV</button><button id="xMp3">MP3</button><button id="xStems">Stems (WAV pr. spor)</button><button id="xMidi">MIDI</button><button id="xProj">Projektfil</button>
+        <button id="xWav">WAV</button><button id="xMp3">MP3</button><button id="xStems">Stems (WAV pr. spor)</button><button id="xMidi">MIDI</button><button id="xProj">Gem projekt</button>
       </div>
       <div class="btns" style="margin-top:14px">
         <button id="copyCode">Kopiér sangkode</button><button id="pasteCode">Indlæs sangkode</button>
@@ -189,7 +212,9 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
       <textarea id="code" hidden placeholder="Indsæt en sangkode her, og tryk på Indlæs sangkode igen"></textarea>
       <p class="note">En sangkode er almindelig tekst, du kan indsætte i en chat eller mail. Den indeholder dine noder og indstillinger, men ikke optagede lyde. Brug projektfilen til at gemme dem.</p>
     </section></div>
-
+</div></details>
+<details id="shortcuts"><summary>Genveje</summary>
+<div class="inside">
     <div class="card"><section>
       <h2>Genveje</h2>
       <p class="sub">Tastatur og mus i Blokbeat.</p>
@@ -209,15 +234,7 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
         <dt>Træk</dt><dd>Gør en node længere, eller markér et område. Markeringen følger slagene; hold <kbd>Alt</kbd> for enkelte trin.</dd>
         <dt>Højreklik</dt><dd>Fjern en node</dd>
       </dl>
-    </section></div>
-  </div>
-
-  <section>
-    <h2>Mixer</h2>
-    <p class="sub">Afbalancér sporene, og tilføj reverb og delay.</p>
-    <div class="mix" id="mix"></div>
-  </section>
-</main>
+    </section></div></div></details></div></main>
 <p class="foot">Din sang gemmes i denne browser. Optagede lyde gemmes kun i projektfiler.</p>
 <p class="foot">Blokbeat er en tidlig prototype af <a href="https://nkragbak.github.io/projekter.html">Niels Kragbak</a>. Alt kører i din browser, og intet bliver uploadet. Skrift: Rubik (SIL Open Font License, <a href="assets/OFL.txt">licens</a>).</p>
 <div id="drop">Slip for at importere</div>
@@ -226,16 +243,18 @@ kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
 
 <script>
 {
+document.getElementById('recording').ontoggle=()=>document.getElementById('record').setAttribute('aria-expanded',document.getElementById('recording').open);
+document.getElementById('record').onclick=()=>{const p=document.getElementById('recording');p.open=true;p.scrollIntoView({block:'nearest'});};
 const $ = id => document.getElementById(id);
 const NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const SCALES = {major:['Dur',[0,2,4,5,7,9,11]],minor:['Mol',[0,2,3,5,7,8,10]],pmaj:['Pentatonisk',[0,2,4,7,9]],pmin:['Pentatonisk mol',[0,3,5,7,10]],blues:['Blues',[0,3,5,6,7,10]],dorian:['Dorisk',[0,2,3,5,7,9,10]],chrom:['Kromatisk',[0,1,2,3,4,5,6,7,8,9,10,11]]};
 const DRUMS = [['Kick',36],['Tom',45],['Rimshot',37],['Snare',38],['Clap',39],['Hihat',42],['Open hat',46]];
 const TRACKS = [
-  {id:'drums',name:'Drums',insts:[['kit','Elektronisk kit'],['acoustic','Soft kit']]},
+  {id:'drums',name:'Trommer',insts:[['kit','Elektronisk kit'],['acoustic','Soft kit']]},
   {id:'bass',name:'Bas',lo:33,hi:57,insts:[['saw','Synthbas'],['sub','Subbas'],['pluck','Pluckbas']]},
   {id:'keys',name:'Akkorder',lo:48,hi:79,insts:[['piano','Keyboard'],['pad','Pad'],['strings','Strings'],['organ','Orgel']]},
   {id:'melody',name:'Melodi',lo:60,hi:91,insts:[['marimba','Marimba'],['lead','Lead'],['splk','Synth pluck'],['bell','Bells']]},
-  {id:'samples',name:'Samples',insts:[['oneshot','One-shot']]}
+  {id:'samples',name:'Egne lyde',insts:[['oneshot','One-shot']]}
 ];
 const COLOR = id => getComputedStyle(document.documentElement).getPropertyValue('--'+id).trim();
 const LETTERS = 'ABCDEFGH';
@@ -579,7 +598,7 @@ $('scale').onchange = e=>{ remember(); P.scale=e.target.value; snapToScale(); la
 $('bars').onchange = e=>{ remember(); P.bars=+e.target.value; for(const pt of Object.values(P.patterns)) for(const k in pt) pt[k]=pt[k].filter(n=>n.s<steps()).map(n=>({...n,l:Math.min(n.l,steps()-n.s)})); layout(); persist(); };
 $('mode').onchange = e=>{ P.mode=e.target.value; persist(); if(playing){ stop(); start(); } };
 function setTool(t){ tool=t; for(const [k,id] of [['draw','tDraw'],['vel','tVel'],['sel','tSel']]) $(id).classList.toggle('on',k===t); $('selbar').hidden = t!=='sel'; grid.style.cursor = t==='sel'?'text':'crosshair';
-  if(t==='vel') toast('Klik på noder for at skifte mellem svag, normal og kraftig'); if(t==='sel'&&!selR) toast('Træk hen over gitteret for at markere et område'); drawGrid(); }
+  if(t!=='draw') $('editTools').open=true; if(t==='vel') toast('Klik på noder for at skifte mellem svag, normal og kraftig'); if(t==='sel'&&!selR) toast('Træk hen over gitteret for at markere et område'); drawGrid(); }
 $('vSingle').onclick=()=>setView('single'); $('vStack').onclick=()=>setView('stack');
 $('tDraw').onclick=()=>setTool('draw'); $('tVel').onclick=()=>setTool('vel'); $('tSel').onclick=()=>setTool('sel');
 
@@ -604,7 +623,7 @@ function doPaste(){ if(!clip) return toast('Udklipsholderen er tom. Markér noge
 function doDup(){ if(!needSel()) return; const len=selR.b-selR.a; if(selR.b>=steps()) return toast('Der er ikke plads efter markeringen. Vælg flere takter øverst'); 
   remember(); place(grab(),len,selR.b); selR={a:selR.b,b:Math.min(steps(),selR.b+len)}; selInfo(); changed(); }
 function doDel(){ if(!needSel()) return; remember(); cutRange(scopeTracks(),selR.a,selR.b); changed(); }
-$('sInst').onclick=()=>{ if(!needSel()) return; if(sel==='samples') return toast('Samples har ingen lyd at skifte'); remember(); const i=P.tracks[sel].inst; pat()[sel].forEach(n=>{ if(n.s>=selR.a&&n.s<selR.b) n.i=i; }); changed(); toast(`Noderne i markeringen bruger nu ${instName(sel,i)}`); };
+$('sInst').onclick=()=>{ if(!needSel()) return; if(sel==='samples') return toast('Egne lyde har ingen lyd at skifte'); remember(); const i=P.tracks[sel].inst; pat()[sel].forEach(n=>{ if(n.s>=selR.a&&n.s<selR.b) n.i=i; }); changed(); toast(`Noderne i markeringen bruger nu ${instName(sel,i)}`); };
 $('sDup').onclick=doDup; $('sCopy').onclick=doCopy; $('sPaste').onclick=doPaste; $('sDel').onclick=doDel;
 $('chord').onclick=()=>{ chordMode=!chordMode; $('chord').classList.toggle('on',chordMode); if(chordMode) toast('Hvert klik sætter nu en akkord med tre toner fra skalaen'); };
 $('clear').onclick=()=>{ remember(); pat()[sel]=[]; changed(); };
@@ -661,7 +680,7 @@ let toastT; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.
 document.addEventListener('keydown',e=>{
   if (e.target.matches('input,select,textarea') || $('small').open) return;
   const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
-  if (e.code==='Space'){ e.preventDefault(); playing?stop():start(); }
+  if(e.code==='Space' && e.target.matches('button,summary')) return; if (e.code==='Space'){ e.preventDefault(); playing?stop():start(); }
   else if (mod && k==='z'){ e.preventDefault(); (e.shiftKey?$('redo'):$('undo')).click(); }
   else if (mod && k==='y'){ e.preventDefault(); $('redo').click(); }
   else if (mod && k==='d'){ e.preventDefault(); doDup(); }
@@ -741,8 +760,8 @@ function recStop(){
   normalize(b);
   remember();
   const id=addSample(b, r.overLoop?`Optagelse over ${P.cur}`:undefined);
-  if (r.overLoop){ pat().samples.push({p:id,s:0,l:steps(),v:2}); pick('samples'); $('recInfo').textContent='Optagelsen ligger på sporet Samples i starten af mønster '+P.cur+'. Tryk på Afspil for at høre den.'; }
-  else $('recInfo').textContent='Gemt. Du finder den som en række på sporet Samples.';
+  if (r.overLoop){ pat().samples.push({p:id,s:0,l:steps(),v:2}); pick('samples'); $('recInfo').textContent='Optagelsen ligger på sporet Egne lyde i starten af mønster '+P.cur+'. Tryk på Afspil for at høre den.'; }
+  else $('recInfo').textContent='Optagelsen er klar under Egne lyde. Gem en projektfil for at beholde den.';
   persist();
 }
 $('recFree').onclick=()=>recStart(false);
@@ -762,7 +781,7 @@ async function importFile(f){
     const ab=await f.arrayBuffer();
     if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); toast(`MIDI-filen “${name}” er importeret`); return; }
     if (ext==='json'){ remember(); await loadProject(JSON.parse(new TextDecoder().decode(ab))); toast(`Projektet “${name}” er åbnet`); return; }
-    ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Samples`);
+    ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }
 }
 
@@ -897,6 +916,7 @@ async function saveFile(name,blob){
 if (/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)){ document.querySelectorAll('kbd').forEach(k=>k.textContent=k.textContent.replace('Ctrl','⌘')); document.querySelectorAll('[title]').forEach(b=>b.title=b.title.replace('Ctrl','⌘')); }
 if (innerWidth<900){ let seen=false; try{ seen=!!sessionStorage.getItem('blokbeat.small'); }catch(e){} if(!seen) $('small').showModal(); }
 $('small').addEventListener('close',()=>{ try{ sessionStorage.setItem('blokbeat.small','1'); }catch(e){} });
+$('editTools').addEventListener('toggle',()=>{ if (!$('editTools').open && tool!=='draw') $('tDraw').click(); });
 load();
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>JSON.parse(strip()));
