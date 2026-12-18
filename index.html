@@ -116,7 +116,9 @@ header .in{padding:16px;gap:16px}h1{margin-right:auto}
 #record:before{content:"●  ";color:#ff675b}
 main{padding-top:22px}.tabbar{flex-direction:row-reverse;justify-content:space-between;align-items:center}
 .tabw{padding:0 6px 0 0}.tab{font-weight:650}.tabw .ms{background:transparent;color:var(--mute)}
-.tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}.tabw.sel .ms{color:var(--bg)}.tabw.sel .ms[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}.tabw.sel .ms{color:var(--bg)}
+.tabw .ms[data-m=mute][aria-pressed=true],.strip .ms button[data-m=mute].on{background:#e5484d;color:#fff}
+.tabw .ms[data-m=solo][aria-pressed=true],.strip .ms button[data-m=solo].on{background:#f5c518;color:#16171d}
 .tip{margin:0 0 18px;font-size:16px;color:var(--mute)}.tip b{color:var(--ink)}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:none;padding:15px 6px;font-weight:650}summary:after{content:"＋";float:right}details[open] summary:after{content:"−"}
 .inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
@@ -735,7 +737,7 @@ $('addPat').onclick=()=>{ const ids=Object.keys(P.patterns); if(ids.length>=8) r
 
 // Mute and solo: available on the track tabs, in the mixer and with Shift/Alt + 1–5
 const audible = tid => { const anySolo=TRACKS.some(t=>P.tracks[t.id].solo), s=P.tracks[tid]; return !s.mute && (!anySolo || s.solo); };
-function toggleMS(tid,key){ const s=P.tracks[tid]; s[key]=!s[key]; if(live) mixBus(live); renderTabs(); renderMix(); drawGrid(); persist();
+function toggleMS(tid,key){ const s=P.tracks[tid]; s[key]=!s[key]; if(s[key]) s[key==='mute'?'solo':'mute']=false; /* et spor er enten mutet eller solo, ikke begge */ if(live) mixBus(live); renderTabs(); renderMix(); drawGrid(); persist();
   const name=TRACKS.find(t=>t.id===tid).name; toast(key==='mute' ? (s.mute?`${name} er mutet`:`${name} spiller igen`) : (s.solo?`Solo på ${name}: kun solo-spor spiller`:`Solo slået fra på ${name}`)); }
 function renderTabs(){
   $('tabs').innerHTML = TRACKS.map((t,k)=>{ const inst=P.tracks[t.id].inst, nm = inst.startsWith('sample:') ? (P.samples.find(s=>'sample:'+s.id===inst)?.name||'Sample') : (t.insts.find(x=>x[0]===inst)||t.insts[0])[1];
