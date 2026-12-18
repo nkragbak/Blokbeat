@@ -259,9 +259,9 @@ const SCALES = {major:['Dur',[0,2,4,5,7,9,11]],minor:['Mol',[0,2,3,5,7,8,10]],pm
 const DRUMS = [['Kick',36],['Tom',45],['Rimshot',37],['Snare',38],['Clap',39],['Hihat',42],['Open hat',46]];
 const TRACKS = [
   {id:'drums',name:'Trommer',insts:[['kit','Elektronisk kit'],['acoustic','Soft kit']]},
-  {id:'bass',name:'Bas',lo:33,hi:57,insts:[['saw','Synthbas'],['sub','Subbas'],['pluck','Pluckbas']]},
-  {id:'keys',name:'Akkorder',lo:48,hi:79,insts:[['piano','Keyboard'],['pad','Pad'],['strings','Strings'],['organ','Orgel']]},
-  {id:'melody',name:'Melodi',lo:60,hi:91,insts:[['marimba','Marimba'],['lead','Lead'],['splk','Synth pluck'],['bell','Bells']]},
+  {id:'bass',name:'Bas',lo:33,hi:57,insts:[['saw','Synthbas'],['sub','Subbas'],['pluck','Pluckbas'],['bguitar','Basguitar']]},
+  {id:'keys',name:'Akkorder',lo:48,hi:79,insts:[['piano','Keyboard'],['pad','Pad'],['strings','Strings'],['organ','Orgel'],['aguitar','Akustisk guitar'],['eclean','Elguitar (ren)']]},
+  {id:'melody',name:'Melodi',lo:60,hi:91,insts:[['marimba','Marimba'],['lead','Lead'],['splk','Synth pluck'],['bell','Bells'],['eguitar','Elguitar'],['nylon','Nylonguitar']]},
   {id:'samples',name:'Egne lyde',insts:[['oneshot','One-shot']]}
 ];
 const COLOR = id => getComputedStyle(document.documentElement).getPropertyValue('--'+id).trim();
@@ -387,13 +387,44 @@ function drum(c,dest,i,t,v,soft){
       const hp=filt(c,'highpass',600,.7,out), bp=filt(c,'bandpass',1150,1.3,hp), g=c.createGain(), s=c.createBufferSource(); s.buffer=noise(c); s.connect(g).connect(bp);
       g.gain.setValueAtTime(0,t); for(const k of [0,.011,.022,.034]){ g.gain.setValueAtTime(1.3,t+k); g.gain.exponentialRampToValueAtTime(.08,t+k+.009); }
       g.gain.setValueAtTime(1,t+.045); g.gain.exponentialRampToValueAtTime(.001,t+(soft?.18:.26)); s.start(t,Math.random()); s.stop(t+.3); break; }
-    case 5: case 6: { // hihats: metallic square cluster plus sizzle
-      const open=i===6, dur=open?(soft?.3:.38):(soft?.06:.05);
-      const hp=filt(c,'highpass',7000,.7,out), bp=filt(c,'bandpass',10000,.8,hp), env=gainTo(c,bp,0);
-      env.gain.setValueAtTime(soft?.25:.45,t); env.gain.exponentialRampToValueAtTime(.001,t+dur);
-      for(const r of [2,3,4.16,5.43,6.79,8.21]) osc(c,'square',40*r,t,t+dur+.02,env);
-      burst(c,t,dur,filt(c,'highpass',8000,.7,out),soft?.32:.18); break; }
+    case 5: case 6: { // hihats: six detuned square waves (classic drum-machine cymbal) through a high bandpass, plus noise sizzle
+      const open=i===6, dur=open?(soft?.34:.42):(soft?.085:.07), m=soft?.92:1;
+      const hp=filt(c,'highpass',6500,.7,out), bp=filt(c,'bandpass',soft?8500:10000,.5,hp), env=gainTo(c,bp,0);
+      env.gain.setValueAtTime(0,t); env.gain.linearRampToValueAtTime(1,t+.001); env.gain.exponentialRampToValueAtTime(.001,t+dur);
+      for(const f of [205.3,304.4,369.6,522.7,540,800]) osc(c,'square',f*m,t,t+dur+.02,env);
+      burst(c,t,dur*.9,filt(c,'highpass',7000,.7,out),soft?.48:.6); break; }
   }
+}
+// Guitars: Karplus-Strong. A short burst of filtered noise circulates in a delay line the length of
+// one period; a gentle lowpass and loss in the loop make it decay like a plucked string. Each pitch is
+// rendered once per sample rate and kind, then played as a buffer.
+const GTR={ // decay (s), loop damping (0.5 = dullest), pick brightness, pick position
+  bguitar:{T:2.4,S:.5,b:.35,pp:.22}, aguitar:{T:2.8,S:.42,b:.75,pp:.13}, nylon:{T:2.4,S:.5,b:.45,pp:.18},
+  eclean:{T:3.2,S:.38,b:.7,pp:.2}, eguitar:{T:3.6,S:.35,b:.85,pp:.12}};
+const ksCache=new Map();
+function ksBuffer(c,p,kind){
+  const sr=c.sampleRate, key=sr+'/'+kind+'/'+p; let b=ksCache.get(key); if(b) return b;
+  const g=GTR[kind], f=mtof(p), T=Math.min(g.T, g.T*(220/f)**.35+.6), len=Math.ceil(T*sr), out=new Float32Array(len);
+  const per=sr/f, N=Math.max(2,Math.floor(per-.5)), frac=per-.5-N, C=(1-frac)/(1+frac), rho=Math.pow(.001,1/(f*T));
+  const line=new Float32Array(N); let lp=0; for(let i=0;i<N;i++){ lp+=g.b*((Math.random()*2-1)-lp); line[i]=lp; }   // pluck: lowpassed noise
+  const d=Math.max(1,Math.round(N*g.pp)); for(let i=N-1;i>=d;i--) line[i]-=line[i-d];                                // pick position (comb)
+  let idx=0, prev=0, ax=0, ay=0, peak=1e-6;
+  for(let n=0;n<len;n++){ const x=line[idx], y=rho*((1-g.S)*x+g.S*prev); prev=x; const a=C*y+ax-C*ay; ax=y; ay=a; line[idx]=a; out[n]=x; idx=idx+1===N?0:idx+1; if(n<sr*.05&&Math.abs(x)>peak) peak=Math.abs(x); }
+  for(let n=0;n<len;n++) out[n]/=peak;
+  b=c.createBuffer(1,len,sr); b.copyToChannel(out,0); ksCache.set(key,b); return b;
+}
+function guitar(c,amp,kind,tid,p,t,end,G){
+  const s=c.createBufferSource(); s.buffer=ksBuffer(c,p,kind);
+  const strum = tid==='keys' ? Math.max(0,p-47)*.0016 : 0, t0=t+strum;      // chords: low strings first, like a downstroke
+  let dest=amp, lvl=G;
+  if (kind==='aguitar'||kind==='nylon'){ const body=filt(c,'peaking',kind==='nylon'?180:210,1.2,amp); body.gain.value=5; dest=filt(c,'highshelf',3500,.7,body); dest.gain.value=kind==='nylon'?-6:2; lvl*=kind==='nylon'?1.8:1.3; }
+  else if (kind==='eclean'){ dest=filt(c,'lowpass',4200,.8,amp); lvl*=1.6; }
+  else if (kind==='eguitar'){ const cab=filt(c,'lowpass',3200,1,filt(c,'highpass',90,.7,amp)), drv=shaper(c,6,cab); dest=filt(c,'peaking',800,1,drv); dest.gain.value=4; lvl*=.5; }
+  else { dest=filt(c,'lowpass',2200,.7,amp); lvl*=2.4; }
+  const ring = kind==='bguitar'||kind==='eguitar' ? .05 : kind==='eclean' ? .12 : .25;   // let acoustic strings ring a little past the note
+  const stop=Math.min(t0+s.buffer.duration, Math.max(end,t0+.08)+ring*4);
+  amp.gain.setValueAtTime(lvl,t0); amp.gain.setTargetAtTime(0,Math.max(end,t0+.08),ring);
+  s.connect(dest); s.start(t0); s.stop(stop);
 }
 function note(bus,tid,p,t,dur,v,ni){
   const c=bus.c, dest=bus.tr[tid].in, inst=ni||P.tracks[tid].inst, G=[.42,.72,1][v??1], end=t+dur;
@@ -406,6 +437,7 @@ function note(bus,tid,p,t,dur,v,ni){
     g.gain.setValueAtTime(G,stop); g.gain.linearRampToValueAtTime(0,stop+.02); s.start(t); s.stop(stop+.03); return;
   }
   const f=mtof(p), amp=c.createGain(); amp.gain.value=0; amp.connect(dest);
+  if (GTR[inst]) return guitar(c,amp,inst,tid,p,t,end,G);
   switch(inst){
     case 'saw': { // synth bass: two detuned saws and a sub, filter sweep, light drive
       const stop=adsr(amp.gain,t,.004,.3,.75,end,.07,G*.47), drv=shaper(c,1.8,amp), lp=filt(c,'lowpass',f*3,4,drv);
@@ -450,13 +482,16 @@ const preview = (tid,p,v,i) => { ensureAudio(); note(live,tid,p,ctx.currentTime+
 // Variants: each note keeps the sound it was drawn with (n.i). The instrument menu
 // picks the sound for new notes. A small white shape on the note shows its variant
 // whenever a track mixes more than one sound in the pattern.
-const SHAPES='●▲■◆';
+const SHAPES='●▲■◆▼✚';
 const variants = tid => { const t=TRACKS.find(t=>t.id===tid); return t.insts.map(x=>x[0]).concat(['bass','keys','melody'].includes(tid)?P.samples.map(s=>'sample:'+s.id):[]); };
 const instName = (tid,i) => i?.startsWith('sample:') ? (P.samples.find(s=>'sample:'+s.id===i)?.name||'Sample') : (TRACKS.find(t=>t.id===tid).insts.find(x=>x[0]===i)||[0,i])[1];
 function fillInst(){ for(const pt of Object.values(P.patterns)) for(const t of TRACKS){ if(t.id==='samples') continue; for(const n of pt[t.id]){ if(n.i?.startsWith('sample:')&&!buffers.has(n.i.slice(7))) n.i=t.insts[0][0]; n.i ??= P.tracks[t.id].inst; } } }
-function mark(g,k,cx,cy,r){ g.beginPath(); const sh=k%4;
+function mark(g,k,cx,cy,r){ g.beginPath(); const sh=k%6;
   if(sh===0) g.arc(cx,cy,r,0,7); else if(sh===1){ g.moveTo(cx,cy-r); g.lineTo(cx+r,cy+r*.8); g.lineTo(cx-r,cy+r*.8); g.closePath(); }
-  else if(sh===2) g.rect(cx-r*.85,cy-r*.85,r*1.7,r*1.7); else { g.moveTo(cx,cy-r*1.15); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r*1.15); g.lineTo(cx-r,cy); g.closePath(); }
+  else if(sh===2) g.rect(cx-r*.85,cy-r*.85,r*1.7,r*1.7);
+  else if(sh===4){ g.moveTo(cx,cy+r); g.lineTo(cx+r,cy-r*.8); g.lineTo(cx-r,cy-r*.8); g.closePath(); }
+  else if(sh===5){ const w=r*.42; [[-w,-r],[w,-r],[w,-w],[r,-w],[r,w],[w,w],[w,r],[-w,r],[-w,w],[-r,w],[-r,-w],[-w,-w]].forEach(([x,y],i)=>i?g.lineTo(cx+x,cy+y):g.moveTo(cx+x,cy+y)); g.closePath(); }
+  else { g.moveTo(cx,cy-r*1.15); g.lineTo(cx+r,cy); g.lineTo(cx,cy+r*1.15); g.lineTo(cx-r,cy); g.closePath(); }
   g.fillStyle='#fff'; g.fill(); g.lineWidth=1; g.strokeStyle='rgba(0,0,0,.55)'; g.stroke(); }
 
 // ---------- sequencer ----------
@@ -760,7 +795,7 @@ function randomMusic(){
 }
 $('rnd').onclick=()=>{ remember(); const r=randomMusic(); Object.assign(pat(),r.notes); for(const t in r.inst){ for(const pt of Object.values(P.patterns)) pt[t].forEach(x=>x.i??=P.tracks[t].inst); P.tracks[t].inst=r.inst[t]; } renderAll(); persist(); if(!playing) start(); toast('Ny tilfældig musik i mønster '+P.cur+'. Tryk igen for en ny, eller Fortryd for at gå tilbage'); };
 $('clearAll').onclick=()=>{ if(!TRACKS.some(t=>pat()[t.id].length)) return toast('Mønster '+P.cur+' er allerede tomt'); remember(); for(const t of TRACKS) pat()[t.id]=[]; changed(); toast('Alle spor i mønster '+P.cur+' er ryddet. Tryk på Fortryd for at få dem tilbage'); };
-$('inst').onchange=e=>{ P.tracks[sel].inst=e.target.value; renderTabs(); persist(); const vs=variants(sel); toast(`Nye noder får nu ${SHAPES[vs.indexOf(e.target.value)%4]} ${instName(sel,e.target.value)}. Eksisterende noder beholder deres lyd`); };
+$('inst').onchange=e=>{ P.tracks[sel].inst=e.target.value; renderTabs(); persist(); const vs=variants(sel); toast(`Nye noder får nu ${SHAPES[vs.indexOf(e.target.value)%6]} ${instName(sel,e.target.value)}. Eksisterende noder beholder deres lyd`); };
 $('instAll').onclick=()=>{ remember(); const i=P.tracks[sel].inst; for(const pt of Object.values(P.patterns)) pt[sel].forEach(n=>n.i=i); changed(); toast(`Alle noder i ${TRACKS.find(t=>t.id===sel).name} bruger nu ${instName(sel,i)}`); };
 $('addPat').onclick=()=>{ const ids=Object.keys(P.patterns); if(ids.length>=8) return toast('Højst 8 mønstre'); remember(); const id=LETTERS[ids.length]; P.patterns[id]=JSON.parse(JSON.stringify(pat())); P.cur=id; renderAll(); persist(); };
 
@@ -775,7 +810,7 @@ function renderTabs(){
   $('tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>showLane(b.dataset.t));
   $('tabs').querySelectorAll('.ms').forEach(b=>b.onclick=()=>toggleMS(b.dataset.t,b.dataset.m));
   const t=TRACKS.find(t=>t.id===sel);
-  const vs=variants(sel); let opts=vs.map((v,k)=>`<option value="${v}">${SHAPES[k%4]} ${v.startsWith('sample:')?'Din lyd: ':''}${esc(instName(sel,v))}</option>`).join('');
+  const vs=variants(sel); let opts=vs.map((v,k)=>`<option value="${v}">${SHAPES[k%6]} ${v.startsWith('sample:')?'Din lyd: ':''}${esc(instName(sel,v))}</option>`).join('');
   $('inst').innerHTML=opts; $('inst').value=P.tracks[sel].inst; $('inst').hidden = $('instAll').hidden = sel==='samples';
   $('chord').hidden = sel!=='keys';
   document.documentElement.style.setProperty('--acc', COLOR(sel));
@@ -999,7 +1034,7 @@ $('xMp3').onclick=e=>busy(e.target,async()=>{
   saveFile('blokbeat.mp3', new Blob(out,{type:'audio/mpeg'}));
 });
 $('xMidi').onclick=()=>{
-  const seq=exportSeq(), n=steps(), TPQ=96, ts=24, prog={saw:38,sub:38,pluck:33,piano:4,pad:89,strings:48,organ:16,marimba:12,lead:81,splk:84,bell:14};
+  const seq=exportSeq(), n=steps(), TPQ=96, ts=24, prog={saw:38,sub:38,pluck:33,piano:4,pad:89,strings:48,organ:16,marimba:12,lead:81,splk:84,bell:14,bguitar:33,aguitar:25,eclean:27,eguitar:29,nylon:24};
   const trk=bytes=>{ const b=new Uint8Array(bytes); return [77,84,114,107,b.length>>>24,(b.length>>16)&255,(b.length>>8)&255,b.length&255,...b]; };
   const vl=v=>{ const o=[v&127]; while(v>>=7) o.unshift((v&127)|128); return o; };
   const us=Math.round(60e6/P.bpm), meta=[0,255,81,3,us>>16,(us>>8)&255,us&255,0,255,88,4,4,2,24,8,0,255,47,0];
