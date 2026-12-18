@@ -40,6 +40,7 @@ header button,header select,header input,header input[type=number]{background:#2
 header label{color:#b9bdcc}
 #play{background:var(--acc);color:#fff;min-width:96px;font-weight:700}
 #play.on{background:#fff;color:#16171d}
+#pause{min-width:96px;font-weight:600}#pause:before{content:"❚❚  "}#pause.paused:before{content:"▶  "}#pause:disabled{opacity:.45;cursor:default}
 header input[type=number]{width:76px}
 input[type=range]{accent-color:var(--acc);width:110px;min-height:24px}
 main{padding:14px 16px 28px}
@@ -51,12 +52,13 @@ main{padding:14px 16px 28px}
 .tabw{flex:none;display:flex;align-items:center;gap:2px;padding-right:6px;border:2px solid transparent;border-radius:12px;background:var(--panel)}
 .tabw.sel{border-color:var(--ink)}
 .tabw.off .tab{opacity:.45}
+.tabw.closed{background:transparent;border:2px dashed var(--line)}
 .tab{display:flex;align-items:center;gap:8px;background:none}
 .tab i{width:12px;height:12px;border-radius:4px;display:inline-block}
 .tab small{color:var(--mute);font-size:13px}
 .tabw .ms{min-height:32px;min-width:32px;padding:0 6px;font-size:13px;font-weight:700;background:var(--bg)}
 .tabw .ms[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#gridwrap{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:90px minmax(0,1fr);background:var(--bg)}
+#gridwrap{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:112px minmax(0,1fr);background:var(--bg)}
 #labels{position:relative;background:var(--panel);border-right:1px solid var(--line)}
 #labels canvas,#grid{display:block}
 #scroller{overflow:auto;max-height:60vh;position:relative}
@@ -130,12 +132,12 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <body>
 <header><div class="in">
   <h1><img src="assets/logo.svg" width="34" height="34" alt="">Blok<span>beat</span></h1>
-  <button id="play" aria-label="Afspil eller stop (mellemrum)">Afspil</button>
+  <button id="play" aria-label="Afspil eller stop (mellemrum)">Afspil</button><button id="pause" disabled title="Pause: stop og fortsæt fra samme sted (mellemrum fortsætter)">Pause</button>
   <label>Tempo <input id="bpm" type="number" min="50" max="200" value="100"></label><button id="record" aria-controls="recording" aria-expanded="false">Optag</button></div></header>
 
 <main>
 <p class="tip"><b>Tryk på Afspil, og prøv dig frem.</b> Klik på et felt for at tilføje en lyd. Klik igen for at fjerne den.</p>
-  <div class="tabbar"><span class="seg" role="group" aria-label="Visning"><button id="vSingle" aria-pressed="true" title="Vis ét spor ad gangen (V)">Ét spor</button><button id="vStack" aria-pressed="false" title="Vis alle spor under hinanden (V)">Alle spor</button></span><div class="tabs" id="tabs" role="tablist"></div></div>
+  <div class="tabbar"><span class="seg" role="group" aria-label="Visning"><button id="vSingle" aria-pressed="true" title="Vis ét spor ad gangen (V)">Ét spor</button><button id="vStack" aria-pressed="false" title="Vis alle spor under hinanden. Hvert spor kan foldes ind eller lukkes (V)">Multispor</button></span><div class="tabs" id="tabs" role="tablist"></div></div>
   <div id="gridwrap">
     <div id="lscroll"><div id="labels"><canvas id="lab"></canvas></div></div>
     <div id="scroller"><canvas id="grid" tabindex="0" aria-label="Nodegitter. Klik for at sætte en node, træk for at gøre den længere, og klik på en node for at fjerne den."></canvas><div id="empty">Optag eller importér en lyd længere nede, så dukker den op her som en række, du kan spille på i gitteret.</div></div>
@@ -230,7 +232,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
         <dt><kbd>Shift 1</kbd>–<kbd>5</kbd></dt><dd>Mute eller unmute et spor</dd>
         <dt><kbd>Alt 1</kbd>–<kbd>5</kbd></dt><dd>Solo et spor</dd>
         <dt><kbd>T</kbd> <kbd>S</kbd> <kbd>M</kbd></dt><dd>Værktøj: Tegn, Styrke, Markér</dd>
-        <dt><kbd>V</kbd></dt><dd>Skift mellem Ét spor og Stablet</dd>
+        <dt><kbd>V</kbd></dt><dd>Skift mellem Ét spor og Multispor</dd>
         <dt><kbd>Ctrl Z</kbd></dt><dd>Fortryd</dd>
         <dt><kbd>Ctrl Shift Z</kbd></dt><dd>Gendan</dd>
         <dt><kbd>Ctrl D</kbd></dt><dd>Gentag markeringen lige efter sig selv</dd>
@@ -473,34 +475,48 @@ function tick(){
     const t = nextT+swingOff(s);
     scheduleStep(live,pid,s,t);
     if (clickUntil>nextT && s%4===0) click(nextT, s===0);
-    queue.push({t:nextT,pid,s,i:pi});
+    queue.push({t:nextT,pid,s,i:pi,q:pos});
     nextT += stepDur(); pos++;
   }
 }
 function click(t,accent){ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=accent?1600:1000; o.connect(g).connect(ctx.destination); g.gain.setValueAtTime(.3,t); g.gain.exponentialRampToValueAtTime(.001,t+.05); o.start(t); o.stop(t+.06); }
-function start(at){ ensureAudio(); mixBus(live); playing=true; pos=0; queue=[]; nextT=at ?? ctx.currentTime+.06; clearInterval(timer); timer=setInterval(tick,25); tick(); $('play').classList.add('on'); $('play').textContent='Stop'; }
-function stop(){ playing=false; clearInterval(timer); queue=[]; nowIdx=-1; $('play').classList.remove('on'); $('play').textContent='Afspil'; drawGrid(); renderSong(); }
-$('play').onclick = ()=> playing?stop():start();
+// Pause husker næste trin, der ikke er spillet endnu; Fortsæt starter derfra, Stop går tilbage til start
+let pausedAt=null;
+function transport(){ const on=playing||pausedAt!==null; $('play').classList.toggle('on',on); $('play').textContent=on?'Stop':'Afspil';
+  $('pause').disabled=!on; $('pause').classList.toggle('paused',pausedAt!==null); $('pause').textContent=pausedAt!==null?'Fortsæt':'Pause'; }
+function start(at,from=0){ ensureAudio(); mixBus(live); playing=true; pausedAt=null; pos=from; queue=[]; nextT=at ?? ctx.currentTime+.06; clearInterval(timer); timer=setInterval(tick,25); tick(); transport(); }
+function stop(){ playing=false; pausedAt=null; clearInterval(timer); queue=[]; nowIdx=-1; transport(); drawGrid(); renderSong(); }
+function pause(){ if(!playing) return; const at=queue.length?queue[0].q:pos, n=steps(); playing=false; clearInterval(timer); queue=[]; pausedAt=at;
+  const seq=sequence(), pid=seq[Math.floor(at/n)%seq.length]; if(pid&&pid!==P.cur){ P.cur=pid; renderPats(); layout(); } playStep=at%n; transport(); drawGrid(); }
+const resume=()=>start(undefined,pausedAt);
+$('play').onclick = ()=> playing||pausedAt!==null?stop():start();
+$('pause').onclick = ()=> playing?pause():pausedAt!==null&&resume();
 
 // ---------- grid drawing ----------
 // The grid is a stack of lanes, one per track. "Ét spor" shows only the selected
-// track; "Stablet" shows all tracks under each other: the selected one open at full
-// height, the others compact but still editable.
+// track; "Multispor" shows all tracks under each other. Each lane there has a header
+// with ▾ (fold to one line) and × (close; the track's tab above opens it again).
+// The selected lane is a little taller than the others.
 const grid=$('grid'), gx=grid.getContext('2d'), lab=$('lab'), lx=lab.getContext('2d');
-const HEAD=22, LABW=90;
+const HEAD=26, LABW=112;
 let cellW=24, lanes=[], stacked=false;
 try{ stacked = localStorage.getItem('blokbeat.view')==='stack'; }catch(e){}
+let laneState={}; try{ laneState=JSON.parse(localStorage.getItem('blokbeat.lanes'))||{}; }catch(e){}   // tid -> 'fold' | 'closed' (default: åben)
+const laneOf = tid => laneState[tid]||'open';
+function setLane(tid,st){ if(st==='open') delete laneState[tid]; else laneState[tid]=st; try{ localStorage.setItem('blokbeat.lanes',JSON.stringify(laneState)); }catch(e){}
+  if(st==='closed'&&tid===sel){ const next=TRACKS.find(t=>laneOf(t.id)!=='closed'); if(next){ pick(next.id); return; } } renderTabs(); layout(); }
 function setView(v){ stacked = v==='stack'; try{ localStorage.setItem('blokbeat.view',stacked?'stack':'single'); }catch(e){}
-  $('vSingle').setAttribute('aria-pressed',!stacked); $('vStack').setAttribute('aria-pressed',stacked); $('gridwrap').classList.toggle('stacked',stacked); layout(); }
+  $('vSingle').setAttribute('aria-pressed',!stacked); $('vStack').setAttribute('aria-pressed',stacked); $('gridwrap').classList.toggle('stacked',stacked); renderTabs(); layout(); }
 function layout(){
-  const w = $('scroller').clientWidth || 600, tids = stacked ? TRACKS.map(t=>t.id) : [sel];
+  const w = $('scroller').clientWidth || 600, tids = stacked ? TRACKS.map(t=>t.id).filter(t=>laneOf(t)!=='closed') : [sel];
   cellW = Math.max(20, Math.floor(w/steps()));
   let y=0; lanes=tids.map(tid=>{
-    const rows=rowsFor(tid), open=tid===sel, head=stacked?HEAD:0;
-    const ch = open ? Math.max(16, Math.min(34, Math.floor((stacked?320:420)/Math.max(rows.length,1))))
-                    : Math.max(7, Math.min(12, Math.floor(130/Math.max(rows.length,1))));
-    const h = rows.length ? ch*rows.length : (stacked ? 26 : 120);
-    const L={tid,rows,open,y,head,ch,h,idx:new Map(rows.map((r,i)=>[r.p,i]))}; y+=head+h+(stacked?6:0); return L; });
+    const all=rowsFor(tid), big=tid===sel, fold=stacked&&laneOf(tid)==='fold', open=!fold, head=stacked?HEAD:0, rows=fold?[]:all;
+    const ch = !stacked ? Math.max(16, Math.min(34, Math.floor(420/Math.max(rows.length,1))))
+             : big ? Math.max(14, Math.min(28, Math.floor(280/Math.max(rows.length,1))))
+                   : Math.max(11, Math.min(18, Math.floor(170/Math.max(rows.length,1))));
+    const h = fold ? 0 : rows.length ? ch*rows.length : (stacked ? 26 : 120);
+    const L={tid,rows,all,open,big,fold,y,head,ch,h,idx:new Map(rows.map((r,i)=>[r.p,i]))}; y+=head+h+(stacked?6:0); return L; });
   const W=cellW*steps(), H=Math.max(y,120), dpr=devicePixelRatio||1;
   for (const [cv,cw] of [[grid,W],[lab,LABW]]){ cv.width=cw*dpr; cv.height=H*dpr; cv.style.width=cw+'px'; cv.style.height=H+'px'; cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0); }
   $('empty').style.display = !stacked && !lanes[0].rows.length ? 'flex':'none';
@@ -511,15 +527,19 @@ function drawGrid(){
   const W=cellW*steps(), H=grid.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
   const rgb=(css.backgroundColor.match(/\d+/g)||[255,255,255]).map(Number), dark=(rgb[0]*.3+rgb[1]*.59+rgb[2]*.11)<128;
   gx.clearRect(0,0,W,H); gx.fillStyle=css.backgroundColor; gx.fillRect(0,0,W,H);
+  if (stacked && !lanes.length){ gx.font='14px Rubik, sans-serif'; gx.fillStyle=css.color; gx.globalAlpha=.6; gx.textBaseline='middle'; gx.fillText('Klik på et spor foroven for at åbne det igen.',12,49); gx.globalAlpha=1; }
   const anySolo=TRACKS.some(t=>P.tracks[t.id].solo);
   for (const L of lanes){
     const col=COLOR(L.tid), top=L.y+L.head, bot=top+L.h, muted=P.tracks[L.tid].mute||(anySolo&&!P.tracks[L.tid].solo);
-    if (L.head){ gx.fillStyle=col+(L.open?'40':'1c'); gx.fillRect(0,L.y,W,L.head); }
+    if (L.head){ gx.fillStyle=col+(L.big?'40':'1c'); gx.fillRect(0,L.y,W,L.head);
+      if (L.fold){ const ai=new Map(L.all.map((r,i)=>[r.p,i])), nr=Math.max(1,L.all.length); gx.fillStyle=col; gx.globalAlpha=muted?.35:.85;   // sammenfoldet: noderne som små streger
+        for (const n of pat()[L.tid]){ const i=ai.get(n.p); if(i===undefined) continue; const yy=L.y+4+(i/nr)*(L.head-10); gx.fillRect(n.s*cellW+1,yy,Math.max(2,(L.tid==='drums'?1:n.l)*cellW-2),3); }
+        gx.globalAlpha=1; if (playStep>=0){ gx.fillStyle=col+'33'; gx.fillRect(playStep*cellW,L.y,cellW,L.head); } continue; } }
     L.rows.forEach((r,i)=>{ if(r.tonic){ gx.fillStyle=col+'1c'; gx.fillRect(0,top+i*L.ch,W,L.ch);} });
     for (let b=0;b<P.bars;b++) if(b%2){ gx.fillStyle=dark?'#ffffff08':'#0000000a'; gx.fillRect(b*16*cellW,top,16*cellW,L.h); }
     if (playStep>=0){ gx.fillStyle=col+'33'; gx.fillRect(playStep*cellW,top,cellW,L.h); }
     gx.lineWidth=1;
-    for (let s=0;s<=steps();s++){ if(!L.open && s%4) continue; gx.strokeStyle = s%16===0? (dark?'#ffffff55':'#00000055') : s%4===0? (dark?'#ffffff26':'#00000024') : (dark?'#ffffff0d':'#0000000d'); gx.beginPath(); gx.moveTo(s*cellW+.5,top); gx.lineTo(s*cellW+.5,bot); gx.stroke(); }
+    for (let s=0;s<=steps();s++){ if(L.ch<12 && s%4) continue; gx.strokeStyle = s%16===0? (dark?'#ffffff55':'#00000055') : s%4===0? (dark?'#ffffff26':'#00000024') : (dark?'#ffffff0d':'#0000000d'); gx.beginPath(); gx.moveTo(s*cellW+.5,top); gx.lineTo(s*cellW+.5,bot); gx.stroke(); }
     if (L.ch>=10){ gx.strokeStyle=dark?'#ffffff12':'#00000012'; for (let i=0;i<=L.rows.length;i++){ gx.beginPath(); gx.moveTo(0,top+i*L.ch+.5); gx.lineTo(W,top+i*L.ch+.5); gx.stroke(); } }
     if (!L.rows.length && stacked){ gx.fillStyle=css.color; gx.globalAlpha=.55; gx.font='13px Rubik, sans-serif'; gx.textBaseline='middle'; gx.fillText('Ingen samples endnu. Optag eller importér en lyd længere nede.',10,top+L.h/2); gx.globalAlpha=1; }
     const pad=L.ch>=12?2:1, rad=L.ch>=12?6:2, vs=variants(L.tid), mixed=L.ch>=12 && new Set(pat()[L.tid].map(n=>n.i)).size>1;
@@ -537,15 +557,24 @@ function drawLabels(){
   const H=lab.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
   lx.clearRect(0,0,LABW,H); lx.textBaseline='middle';
   const fit=(t,w)=>{ while(lx.measureText(t).width>w&&t.length>2) t=t.slice(0,-1); return t; };
+  if (stacked && !lanes.length){ lx.font='500 12px Rubik, sans-serif'; lx.fillStyle=css.color; lx.globalAlpha=.6; lx.fillText('Alle spor er',10,40); lx.fillText('lukket',10,58); lx.globalAlpha=1;
+ }
   for (const L of lanes){ const col=COLOR(L.tid), top=L.y+L.head;
-    if (L.head){ lx.fillStyle=col; lx.fillRect(0,L.y,4,L.head+L.h); lx.font=`${L.open?700:500} 13px Rubik, sans-serif`; lx.fillStyle=css.color; lx.fillText(fit(TRACKS.find(t=>t.id===L.tid).name,LABW-14),10,L.y+L.head/2); }
-    if (!L.open){ lx.font='500 11px Rubik, sans-serif'; lx.fillStyle=css.color; lx.globalAlpha=.55; lx.fillText('Åbn spor',10,top+Math.min(L.h/2,12)); lx.globalAlpha=1; continue; }
-    lx.font='500 12px Rubik, sans-serif';
+    if (L.head){ const mid=L.y+L.head/2; lx.fillStyle=col; lx.fillRect(0,L.y,4,L.head+L.h); lx.fillStyle=css.color;
+      lx.font='600 12px Rubik, sans-serif'; lx.globalAlpha=.7; lx.fillText(L.fold?'▸':'▾',9,mid); lx.fillText('✕',LABW-17,mid); lx.globalAlpha=1;
+      lx.font=`${L.big?700:500} 13px Rubik, sans-serif`; lx.fillText(fit(TRACKS.find(t=>t.id===L.tid).name,LABW-46),23,mid); }
+    if (L.fold) continue;
+    lx.font=`500 ${L.ch>=14?12:10}px Rubik, sans-serif`;
     L.rows.forEach((r,i)=>{ lx.fillStyle=r.tonic?col:css.color; lx.globalAlpha=r.tonic?1:.7; lx.fillText(fit(r.label,LABW-(L.head?20:10)),L.head?12:6,top+i*L.ch+L.ch/2); });
     lx.globalAlpha=1; }
 }
 // Clicking a lane's name (or its header strip) opens it
-lab.addEventListener('click',e=>{ const y=e.clientY-lab.getBoundingClientRect().top, L=lanes.find(L=>y>=L.y&&y<L.y+L.head+L.h); if(L&&stacked&&L.tid!==sel) pick(L.tid); });
+// Multispor: ▾ folds a lane in or out, ✕ closes it, the rest of the header selects it
+lab.addEventListener('click',e=>{ const r=lab.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top, L=lanes.find(L=>y>=L.y&&y<L.y+L.head+L.h); if(!L||!stacked) return;
+  if (y<L.y+L.head){ if(x<20) return setLane(L.tid,L.fold?'open':'fold'); if(x>LABW-24) return setLane(L.tid,'closed'); }
+  if (L.tid!==sel) pick(L.tid); });
+function showLane(tid){ if(stacked&&laneOf(tid)!=='open') setLane(tid,'open'); pick(tid);
+  if(stacked){ const L=lanes.find(L=>L.tid===tid); if(L){ const sc=$('scroller'); if(L.y<sc.scrollTop||L.y+L.head+L.h>sc.scrollTop+sc.clientHeight) sc.scrollTop=L.y; } } }
 lab.style.cursor='pointer';
 $('scroller').addEventListener('scroll',()=>{ $('lscroll').scrollTop=$('scroller').scrollTop; });
 const gridRO=new ResizeObserver(()=>layout()); gridRO.observe($('scroller'));
@@ -553,7 +582,7 @@ const gridRO=new ResizeObserver(()=>layout()); gridRO.observe($('scroller'));
 function frame(){
   if (playing && ctx){ const now=ctx.currentTime; let cur=null; while(queue.length && queue[0].t<=now) cur=queue.shift();
     if (cur){ if (P.mode==='song' && cur.pid!==P.cur){ P.cur=cur.pid; renderPats(); } if (P.mode==='song' && cur.i!==nowIdx){ nowIdx=cur.i; renderSong(); } const ps = cur.pid===P.cur? cur.s : -1; if(ps!==playStep){ playStep=ps; drawGrid(); } } }
-  else if (playStep!==-1){ playStep=-1; drawGrid(); }
+  else if (pausedAt===null && playStep!==-1){ playStep=-1; drawGrid(); }
   requestAnimationFrame(frame);
 }
 
@@ -566,7 +595,7 @@ const noteAt = (tid,p,s) => pat()[tid].find(n=>n.p===p && s>=n.s && s<n.s+(tid==
 grid.addEventListener('contextmenu',e=>{ e.preventDefault(); const {s,L,i}=cellAt(e), r=L?.rows[i]; if(!r) return; const n=noteAt(L.tid,r.p,s); if(n){ remember(); pat()[L.tid].splice(pat()[L.tid].indexOf(n),1); changed(); }});
 grid.addEventListener('pointerdown',e=>{
   if (e.button!==0) return; const {s,L,i,head}=cellAt(e);
-  if (head){ if(L.tid!==sel) pick(L.tid); return; }
+  if (head){ if(L.fold) setLane(L.tid,'open'); if(L.tid!==sel) pick(L.tid); return; }
   if (tool==='sel'){ if(L&&L.tid!==sel&&scope==='track') pick(L.tid); grid.setPointerCapture(e.pointerId); drag={mode:'sel',from:s,fine:e.altKey}; setSel(s,s,e.altKey); return; }
   const r=L?.rows[i]; if(!r) return; const tid=L.tid;
   grid.setPointerCapture(e.pointerId); remember();
@@ -742,8 +771,8 @@ function toggleMS(tid,key){ const s=P.tracks[tid]; s[key]=!s[key]; if(s[key]) s[
 function renderTabs(){
   $('tabs').innerHTML = TRACKS.map((t,k)=>{ const inst=P.tracks[t.id].inst, nm = inst.startsWith('sample:') ? (P.samples.find(s=>'sample:'+s.id===inst)?.name||'Sample') : (t.insts.find(x=>x[0]===inst)||t.insts[0])[1];
     const s=P.tracks[t.id];
-    return `<div class="tabw ${t.id===sel?'sel':''} ${audible(t.id)?'':'off'}"><button class="tab" role="tab" aria-selected="${t.id===sel}" data-t="${t.id}" title="${t.id==='samples'?P.samples.length+(P.samples.length===1?' sample':' samples'):esc(nm)}"><i style="background:var(--${t.id})"></i>${t.name}${t.id==='samples'&&P.samples.length?` <small>${P.samples.length}</small>`:''}</button><button class="ms" data-m="mute" data-t="${t.id}" aria-pressed="${s.mute}" title="Mute ${t.name} (Shift ${k+1})" aria-label="Mute ${t.name}">M</button><button class="ms" data-m="solo" data-t="${t.id}" aria-pressed="${s.solo}" title="Solo ${t.name} (Alt ${k+1})" aria-label="Solo ${t.name}">S</button></div>`; }).join('');
-  $('tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>pick(b.dataset.t));
+    return `<div class="tabw ${t.id===sel?'sel':''} ${audible(t.id)?'':'off'} ${stacked&&laneOf(t.id)==='closed'?'closed':''}"><button class="tab" role="tab" aria-selected="${t.id===sel}" data-t="${t.id}" title="${t.id==='samples'?P.samples.length+(P.samples.length===1?' sample':' samples'):esc(nm)}"><i style="background:var(--${t.id})"></i>${t.name}${t.id==='samples'&&P.samples.length?` <small>${P.samples.length}</small>`:''}</button><button class="ms" data-m="mute" data-t="${t.id}" aria-pressed="${s.mute}" title="Mute ${t.name} (Shift ${k+1})" aria-label="Mute ${t.name}">M</button><button class="ms" data-m="solo" data-t="${t.id}" aria-pressed="${s.solo}" title="Solo ${t.name} (Alt ${k+1})" aria-label="Solo ${t.name}">S</button></div>`; }).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b=>b.onclick=()=>showLane(b.dataset.t));
   $('tabs').querySelectorAll('.ms').forEach(b=>b.onclick=()=>toggleMS(b.dataset.t,b.dataset.m));
   const t=TRACKS.find(t=>t.id===sel);
   const vs=variants(sel); let opts=vs.map((v,k)=>`<option value="${v}">${SHAPES[k%4]} ${v.startsWith('sample:')?'Din lyd: ':''}${esc(instName(sel,v))}</option>`).join('');
@@ -783,7 +812,7 @@ let toastT; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.
 document.addEventListener('keydown',e=>{
   if (e.target.matches('input,select,textarea') || $('small').open) return;
   const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
-  if(e.code==='Space' && e.target.matches('button,summary')) return; if (e.code==='Space'){ e.preventDefault(); playing?stop():start(); }
+  if(e.code==='Space' && e.target.matches('button,summary')) return; if (e.code==='Space'){ e.preventDefault(); pausedAt!==null?resume():playing?stop():start(); }
   else if (mod && k==='z'){ e.preventDefault(); (e.shiftKey?$('redo'):$('undo')).click(); }
   else if (mod && k==='y'){ e.preventDefault(); $('redo').click(); }
   else if (mod && k==='d'){ e.preventDefault(); doDup(); }
