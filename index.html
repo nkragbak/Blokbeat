@@ -115,8 +115,8 @@ header .in{padding:16px;gap:16px}h1{margin-right:auto}
 #play{color:#16171d}#play:before{content:"▶  "}#play.on:before{content:"■  "}
 #record:before{content:"●  ";color:#ff675b}
 main{padding-top:22px}.tabbar{flex-direction:row-reverse;justify-content:space-between;align-items:center}
-.tabw .ms{display:none}.tabw{padding:0}.tab{font-weight:650}
-.tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}
+.tabw{padding:0 6px 0 0}.tab{font-weight:650}.tabw .ms{background:transparent;color:var(--mute)}
+.tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}.tabw.sel .ms{color:var(--bg)}.tabw.sel .ms[aria-pressed=true]{background:var(--bg);color:var(--ink)}
 .tip{margin:0 0 18px;font-size:16px;color:var(--mute)}.tip b{color:var(--ink)}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:none;padding:15px 6px;font-weight:650}summary:after{content:"＋";float:right}details[open] summary:after{content:"−"}
 .inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
@@ -633,82 +633,101 @@ $('chord').onclick=()=>{ chordMode=!chordMode; $('chord').classList.toggle('on',
 $('clear').onclick=()=>{ remember(); pat()[sel]=[]; changed(); };
 // ---------- tilfældig musik ----------
 // Akkordrundgang fra skalaen, bas på grundtonerne, et trommegroove og en melodi bygget af et motiv,
-// der gentages over næste akkord. Akkordtoner på de tunge slag, trinvise bevægelser ellers.
+// der gentages over de næste akkorder. Hvert spor vælger tilfældigt mellem flere stilarter og lyde.
 function randomMusic(){
-  const R=Math.random, pick=a=>a[Math.floor(R()*a.length)], chance=x=>R()<x;
+  const R=Math.random, pick=a=>a[Math.floor(R()*a.length)], chance=x=>R()<x, between=(a,b)=>a+R()*(b-a);
   const sc=SCALES[P.scale][1], hs=SCALES[{chrom:'major',blues:'pmin'}[P.scale]||P.scale][1], n=hs.length, N=steps();
   const deg=(k,oct)=>P.root+12*(oct+Math.floor(k/n))+hs[((k%n)+n)%n];         // skalatrin k -> MIDI-tone
   const dmin=(p,lo)=>{ let k=Math.round((p-P.root-12*lo)/12*n); while(deg(k,lo)<p) k++; while(deg(k-1,lo)>=p) k--; return k; }; // laveste trin >= p
-  const prog = n===7 ? pick(sc[2]===3
-      ? [[0,5,2,6],[0,3,4,0],[0,6,5,6],[0,5,3,4],[0,3,6,2],[0,0,5,6]]
-      : [[0,4,5,3],[0,5,3,4],[5,3,0,4],[0,3,0,4],[0,3,5,4],[3,4,0,0]])
-    : pick([[0,2,3,0],[0,3,2,1],[0,1,3,2],[0,4,3,1]]);
-  const cl = N<=32 ? N/4 : 16, chords=[];                                       // akkordlængde i trin
-  for(let s=0;s<N;s+=cl) chords.push({s,d:prog[(s/cl)%prog.length]});
+  const minor=sc[2]===3;
+  const prog = n===7 ? pick(minor
+      ? [[0,5,2,6],[0,3,4,0],[0,6,5,6],[0,5,3,4],[0,3,6,2],[0,0,5,6],[0,6],[0,3],[0,5,6,0],[0,2,5,6],[0,3,0,4],[5,6,0,0],[0,6,5,4],[0,3,5,4,0,3,6,6]]
+      : [[0,4,5,3],[0,5,3,4],[5,3,0,4],[0,3,0,4],[0,3,5,4],[3,4,0,0],[0,1,3,4],[0,4,3,4],[0,2,3,4],[0,3],[0,4],[0,0,3,3],[3,0,4,5],[0,5,1,4],[0,4,5,2,3,0,3,4]])
+    : pick([[0,2,3,0],[0,3,2,1],[0,1,3,2],[0,4,3,1],[0,3],[0,2],[0,0,3,4]]);
+  const cl = pick(N<=16 ? [4,8,8] : N===32 ? (prog.length>4?[4]:[8,8,8,16]) : [8,16,16]); // akkordlængde i trin
+  const chords=[]; for(let s=0;s<N;s+=cl) chords.push({s,d:prog[(s/cl)%prog.length]});
   const chordAt=s=>chords[Math.min(chords.length-1,Math.floor(s/cl))];
   const isChordTone=(k,c)=>[0,2,4].includes((((k-c.d)%n)+n)%n);
-  const out={drums:[],bass:[],keys:[],melody:[]}, I=t=>P.tracks[t].inst;
+  const out={drums:[],bass:[],keys:[],melody:[]};
+  const inst={}; for(const t of TRACKS) if(out[t.id]) inst[t.id]=pick(t.insts)[0];
   const add=(t,p,s,l,v=1)=>{ const tr=TRACKS.find(x=>x.id===t); if(tr.lo){ while(p>tr.hi) p-=12; while(p<tr.lo) p+=12; }
-    if(s<N&&l>0) out[t].push({p,s,l:Math.min(l,N-s),v,i:I(t)}); };
+    if(s<N&&l>0) out[t].push({p,s,l:Math.min(l,N-s),v,i:inst[t]}); };
 
   // Trommer: rækker 0 Kick, 1 Tom, 2 Rimshot, 3 Snare, 4 Clap, 5 Hihat, 6 Open hat
-  const style=pick(['four','pop','hiphop','half']), back=chance(.5)?3:4;
+  const G = pick([
+    {k:[0,4,8,12],s:[4,12],h:'off'}, {k:[0,8,10],s:[4,12],h:'8'}, {k:[0,7,10],s:[4,12],h:pick(['8','16'])}, {k:[0,3,10],s:[4,12],h:'8'},
+    {k:[0,11],s:[8],h:'8'}, {k:[0,4,8,12],s:[3,6,11,14],h:'8'}, {k:[0,2,10],s:[4,12],h:'8'}, {k:[0,7,11],s:[8],h:'16'},
+    {k:[0,6,10],s:[4,12],h:'16'}, {k:[0,8],s:[4,12],h:'4'}]);
+  const back=pick([3,3,4]), layer=chance(.25), ghosts=chance(.35), rim=chance(.25), fill=chance(.6);
   for(let b=0;b<N;b+=16){
-    const kick={four:[0,4,8,12],pop:[0,8,10],hiphop:[0,7,10],half:[0,11]}[style].slice();
-    if(chance(.4)) kick.push(pick([3,6,14,15]));
+    const kick=G.k.slice(); if(chance(.35)) kick.push(pick([3,6,14,15])); if(b && chance(.3)) kick.splice(1+Math.floor(R()*(kick.length-1)),1);
     kick.forEach(s=>add('drums',0,b+s,1,s===0?2:1));
-    (style==='half'?[8]:[4,12]).forEach(s=>add('drums',back,b+s,1,1));
-    for(let s=0;s<16;s+=style==='hiphop'&&chance(.5)?1:2){
-      if(style==='four'&&s%4===2&&chance(.5)) add('drums',6,b+s,1,1); else if(!(style==='four'&&s%4===0)||chance(.3)) add('drums',5,b+s,1,s%4?0:1);
+    G.s.forEach(s=>{ add('drums',back,b+s,1,1); if(layer) add('drums',back===3?4:3,b+s,1,0); });
+    if(ghosts) [7,9,15].forEach(s=>{ if(chance(.5)&&!G.s.includes(s)) add('drums',3,b+s,1,0); });
+    if(rim) [2,10].forEach(s=>add('drums',2,b+s,1,0));
+    for(let s=0;s<16;s++){
+      const h = G.h==='16' ? true : G.h==='8' ? s%2===0 : G.h==='4' ? s%4===0 : s%4===2;
+      if(!h) continue;
+      if(G.h==='off'&&chance(.4)) add('drums',6,b+s,1,1); else add('drums',5,b+s,1,s%4===0?1:G.h==='off'?1:0);
     }
-    if(b+16>=N&&N>16&&chance(.6)) [13,14,15].forEach((s,i)=>add('drums',pick([1,3]),b+s,1,i===2?2:1)); // lille fill sidst
+    if(G.h!=='off'&&chance(.4)) add('drums',6,b+pick([6,14]),1,1);
+    if(fill&&b+16>=N&&N>16) pick([[13,14,15],[12,14,15],[14,15],[11,13,14,15]]).forEach((s,i,a)=>add('drums',pick([1,1,3]),b+s,1,i===a.length-1?2:1));
   }
+  out.drums=out.drums.filter((x,i,a)=>a.findIndex(y=>y.s===x.s&&y.p===x.p)===i);
 
-  // Akkorder: treklange fra skalaen, med den omvending der ligger tættest på forrige akkord
-  const kstyle=pick(['hold','hold','pulse','offbeat']); let center=66;
+  // Akkorder: treklange (nogle gange med septim) fra skalaen, med den omvending der ligger tættest på forrige akkord
+  const kstyle=pick(['hold','hold','pulse','offbeat','arp','arp','stab']), sev=n===7&&chance(.35), aim=between(60,70); let center=aim;
+  const arpStep=pick([1,2,2]), arpShape=pick(['up','updown','down']);
   for(const c of chords){
-    let best=null;
-    for(let inv=0;inv<3;inv++) for(let o=3;o<=5;o++){ const ks=[c.d,c.d+2,c.d+4].map((k,j)=>j<inv?k+n:k), ps=ks.map(k=>deg(k,o)), m=ps.reduce((a,b)=>a+b)/3;
+    let best=null; const tones=sev?[c.d,c.d+2,c.d+4,c.d+6]:[c.d,c.d+2,c.d+4];
+    for(let inv=0;inv<tones.length;inv++) for(let o=3;o<=5;o++){ const ps=tones.map((k,j)=>deg(j<inv?k+n:k,o)).sort((x,y)=>x-y), m=ps.reduce((a,b)=>a+b)/ps.length;
       if(ps.every(p=>p>=48&&p<=79)&&(!best||Math.abs(m-center)<best.e)) best={ps,e:Math.abs(m-center),m}; }
-    center=(best.m+66)/2;
-    const hits = kstyle==='hold' ? [[0,cl-1]] : kstyle==='pulse' ? Array.from({length:cl/4},(_,i)=>[i*4,3]) : Array.from({length:cl/4},(_,i)=>[i*4+2,2]);
-    for(const [o,l] of hits) best.ps.forEach(p=>add('keys',p,c.s+o,l,1));
+    center=(best.m+aim)/2; const ps=best.ps;
+    if(kstyle==='arp'){ const seq=arpShape==='up'?ps:arpShape==='down'?ps.slice().reverse():ps.concat(ps.slice(1,-1).reverse());
+      for(let o=0,j=0;o<cl;o+=arpStep,j++) add('keys',seq[j%seq.length],c.s+o,arpStep,o%4===0?1:0); continue; }
+    const hits = kstyle==='hold' ? [[0,cl-1]] : kstyle==='pulse' ? Array.from({length:cl/4},(_,i)=>[i*4,3])
+      : kstyle==='offbeat' ? Array.from({length:cl/4},(_,i)=>[i*4+2,2]) : [[0,2],[3,2],[6,1],[8,2],[11,2],[14,1]].filter(([o])=>o<cl);
+    for(const [o,l] of hits) ps.forEach(p=>add('keys',p,c.s+o,l,1));
   }
 
-  // Bas: grundtonen, med lidt kvint, oktav og en overgangstone til næste akkord
-  const bstyle=pick(['long','sync','eighths','bounce']);
+  // Bas: grundtonen i en af flere rytmer, med kvint, oktav og overgangstoner til næste akkord
+  const bstyle=pick(['long','sync','eighths','bounce','octave','tresillo','walk']);
   const broot=d=>{ let k=d; while(deg(k,2)<36) k+=n; while(deg(k,2)>50) k-=n; return k; };
   chords.forEach((c,ci)=>{
     const kr=broot(c.d), r=deg(kr,2), fifth=deg(kr+4,2), kn=broot((chords[ci+1]||chords[0]).d);
-    const rhy = {long:[[0,cl-1,r]], sync:[[0,3,r],[3,1,r],[6,2,r]], eighths:Array.from({length:cl/2},(_,i)=>[i*2,1,r]), bounce:[[0,2,r],[4,1,r+12],[6,2,fifth]]}[bstyle];
-    const rep = bstyle==='long'||bstyle==='eighths' ? 1 : Math.max(1,cl/8);
+    if(bstyle==='walk'){ for(let o=0;o<cl;o+=4){ add('bass',deg(o===0?kr:kr+Math.round((kn-kr)*(o/cl))+(chance(.3)?pick([2,-1]):0),2),c.s+o,3,o===0?2:1); } return; }
+    const rhy = {long:[[0,cl-1,r]], sync:[[0,3,r],[3,1,r],[6,2,r]], eighths:Array.from({length:cl/2},(_,i)=>[i*2,1,r]),
+      bounce:[[0,2,r],[4,1,r+12],[6,2,fifth]], octave:Array.from({length:cl/2},(_,i)=>[i*2,1,i%2?r+12:r]), tresillo:[[0,2,r],[3,2,r],[6,2,fifth]]}[bstyle];
+    const rep = bstyle==='long'||bstyle==='eighths'||bstyle==='octave' ? 1 : Math.max(1,cl/8);
     for(let q=0;q<rep;q++) for(const [o,l,p] of rhy) add('bass',p,c.s+q*8+o,l,o===0&&q===0?2:1);
-    if(cl>=8&&bstyle!=='eighths'&&kn!==kr&&chance(.5)) add('bass',deg(kn+(kn>kr?-1:1),2),c.s+cl-1,1,1);
+    if(cl>=8&&!['eighths','octave'].includes(bstyle)&&kn!==kr&&chance(.5)) add('bass',deg(kn+(kn>kr?-1:1),2),c.s+cl-1,1,1);
   });
   out.bass=out.bass.filter((x,i,a)=>a.findIndex(y=>y.s===x.s)===i);
 
-  // Melodi: et rytmisk motiv over to akkorder, gentaget over de næste; sidste tone lander på grundtonen
-  const ml=Math.min(N,cl*2), dens=.45+R()*.35, rhythm=[];
-  for(let s=0;s<ml;){ if(s>0&&chance(1-dens)){ s+=pick([1,2,2]); continue; } const l=Math.min(ml-s,pick(s%4===0?[2,3,4,4]:[1,2,2])); rhythm.push([s,l]); s+=l+(chance(.25)?1:0); }
-  const top=dmin(74,5), bot=dmin(65,5);
-  const walk=k=>rhythm.map((_,j)=>{ if(j){ k+=pick([-1,-1,1,1,-2,2,0,3,-3]); if(k>top) k-=2; if(k<bot) k+=2; } return k; });
-  let motif=null;
+  // Melodi: et rytmisk motiv, gentaget over de næste akkorder; sidste tone lander på grundtonen
+  const ml=Math.min(N,pick(cl>=16?[cl]:[cl,cl*2,cl*2])), dens=between(.3,.85), lyrical=chance(.4), leapy=chance(.35), rhythm=[];
+  const durs = lyrical ? [[3,4,4,6],[2,2,3]] : [[2,2,3,4],[1,1,2]];
+  for(let s=chance(.25)?2:0;s<ml;){ if(rhythm.length&&chance(1-dens)){ s+=pick([1,2,2]); continue; } const l=Math.min(ml-s,pick(durs[s%4===0?0:1])); rhythm.push([s,l]); s+=l+(chance(.25)?1:0); }
+  const mid=between(64,78), top=dmin(mid+6,5), bot=dmin(mid-7,5);
+  const moves = leapy ? [-1,1,-2,2,3,-3,4,-4,0] : [-1,-1,1,1,-1,1,-2,2,0];
+  const walk=k=>rhythm.map((_,j)=>{ if(j){ k+=pick(moves); if(k>top) k-=2; if(k<bot) k+=2; } return k; });
+  const again=between(.5,.9); let motif=null;
   for(let st=0;st<N;st+=ml){
     const c0=chordAt(st); let ks;
-    if(motif&&chance(.75)){ let d=0; while(!isChordTone(motif[0]+d,c0)) d=d<=0?-d+1:-d; ks=motif.map(k=>k+d);
+    if(motif&&chance(again)){ let d=0; while(!isChordTone(motif[0]+d,c0)) d=d<=0?-d+1:-d; ks=motif.map(k=>k+d);
       if(chance(.5)) for(let j=Math.max(1,ks.length-2);j<ks.length;j++) ks[j]+=pick([-1,1,2,-2]); }
-    else { let k=dmin(deg(c0.d,5),5); if(k>top) k-=n; ks=walk(k); }
+    else { let k=dmin(deg(c0.d,5),5); while(k>top) k-=n; while(k<bot) k+=n; ks=walk(k); }
     if(!motif) motif=ks.slice();
     ks=ks.map((k,j)=>{ const s=st+rhythm[j][0], c=chordAt(s); return s%4===0&&!isChordTone(k,c) ? k+(isChordTone(k+1,c)?1:-1) : k; });
     if(st+ml>=N&&ks.length){ const j=ks.length-1; let d=0; while(((ks[j]+d)%n+n)%n!==0) d=d<=0?-d+1:-d; ks[j]+=d; }
-    ks.forEach((k,j)=>{ const [o,l]=rhythm[j], s=st+o, last=st+ml>=N&&j===ks.length-1; let p=deg(k,5); while(p>91) p-=12; while(p<60) p+=12;
-      add('melody',p,s,last?Math.max(l,Math.min(4,N-s)):l,s%4===0?1:chance(.3)?0:1); });
+    ks.forEach((k,j)=>{ const [o,l]=rhythm[j], s=st+o, last=st+ml>=N&&j===ks.length-1;
+      add('melody',deg(k,5),s,last?Math.max(l,Math.min(4,N-s)):l,s%4===0?1:chance(.3)?0:1); });
   }
   out.melody.sort((a,b)=>a.s-b.s).forEach((x,i,a)=>{ const nx=a[i+1]; if(nx&&x.s+x.l>nx.s) x.l=Math.max(1,nx.s-x.s); });
   out.melody=out.melody.filter((x,i,a)=>!i||a[i-1].s!==x.s);
-  return out;
+  return {notes:out,inst};
 }
-$('rnd').onclick=()=>{ remember(); Object.assign(pat(),randomMusic()); changed(); if(!playing) start(); toast('Ny tilfældig musik i mønster '+P.cur+'. Tryk igen for en ny, eller Fortryd for at gå tilbage'); };
+$('rnd').onclick=()=>{ remember(); const r=randomMusic(); Object.assign(pat(),r.notes); for(const t in r.inst){ for(const pt of Object.values(P.patterns)) pt[t].forEach(x=>x.i??=P.tracks[t].inst); P.tracks[t].inst=r.inst[t]; } renderAll(); persist(); if(!playing) start(); toast('Ny tilfældig musik i mønster '+P.cur+'. Tryk igen for en ny, eller Fortryd for at gå tilbage'); };
 $('clearAll').onclick=()=>{ if(!TRACKS.some(t=>pat()[t.id].length)) return toast('Mønster '+P.cur+' er allerede tomt'); remember(); for(const t of TRACKS) pat()[t.id]=[]; changed(); toast('Alle spor i mønster '+P.cur+' er ryddet. Tryk på Fortryd for at få dem tilbage'); };
 $('inst').onchange=e=>{ P.tracks[sel].inst=e.target.value; renderTabs(); persist(); const vs=variants(sel); toast(`Nye noder får nu ${SHAPES[vs.indexOf(e.target.value)%4]} ${instName(sel,e.target.value)}. Eksisterende noder beholder deres lyd`); };
 $('instAll').onclick=()=>{ remember(); const i=P.tracks[sel].inst; for(const pt of Object.values(P.patterns)) pt[sel].forEach(n=>n.i=i); changed(); toast(`Alle noder i ${TRACKS.find(t=>t.id===sel).name} bruger nu ${instName(sel,i)}`); };
