@@ -419,7 +419,7 @@ function guitar(c,amp,kind,tid,p,t,end,G){
   let dest=amp, lvl=G;
   if (kind==='aguitar'||kind==='nylon'){ const body=filt(c,'peaking',kind==='nylon'?180:210,1.2,amp); body.gain.value=5; dest=filt(c,'highshelf',3500,.7,body); dest.gain.value=kind==='nylon'?-6:2; lvl*=kind==='nylon'?1.8:1.3; }
   else if (kind==='eclean'){ dest=filt(c,'lowpass',4200,.8,amp); lvl*=1.6; }
-  else if (kind==='eguitar'){ const cab=filt(c,'lowpass',3200,1,filt(c,'highpass',90,.7,amp)), drv=shaper(c,6,cab); dest=filt(c,'peaking',800,1,drv); dest.gain.value=4; lvl*=.5; }
+  else if (kind==='eguitar'){ const cab=filt(c,'lowpass',3800,.8,filt(c,'highpass',90,.7,amp)), drv=shaper(c,2.2,cab); dest=filt(c,'peaking',800,1,drv); dest.gain.value=2; lvl*=1.2; }
   else { dest=filt(c,'lowpass',2200,.7,amp); lvl*=2.4; }
   const ring = kind==='bguitar'||kind==='eguitar' ? .05 : kind==='eclean' ? .12 : .25;   // let acoustic strings ring a little past the note
   const stop=Math.min(t0+s.buffer.duration, Math.max(end,t0+.08)+ring*4);
