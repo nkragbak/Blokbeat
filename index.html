@@ -121,7 +121,7 @@ main{padding-top:22px}.tabbar{flex-direction:row-reverse;justify-content:space-b
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:none;padding:15px 6px;font-weight:650}summary:after{content:"＋";float:right}details[open] summary:after{content:"−"}
 .inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
 #more{margin-top:24px;border-top:1px solid var(--line)}
-#clear{background:transparent;border:1px solid var(--line)}
+#clear,#clearAll{background:transparent;border:1px solid var(--line)}
 @media(max-width:850px){.tabbar{flex-wrap:wrap-reverse;justify-content:flex-start}.tabs{max-width:100%}}
 </style>
 </head>
@@ -142,7 +142,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
     <div class="row">      <select id="inst" aria-label="Lyd til nye noder" title="Lyd til nye noder"></select><button id="instAll" title="Giv alle noder i sporet denne lyd, i alle mønstre">Brug på hele sporet</button>
     </div>
     <div class="row">
-      <button id="undo" title="Fortryd (Ctrl Z)">Fortryd</button><button id="redo" title="Gendan (Ctrl Shift Z)">Gendan</button><button id="clear">Ryd spor</button>    </div>
+      <button id="undo" title="Fortryd (Ctrl Z)">Fortryd</button><button id="redo" title="Gendan (Ctrl Shift Z)">Gendan</button><button id="clear">Ryd spor</button><button id="clearAll">Ryd alle spor</button>
+    </div>
   </div>
 <div id="more">
 <details id="recording"><summary>Optagelse</summary>
@@ -183,7 +184,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
   </div>
   <div class="tools">
     <div class="pats"><span class="note" style="margin:0" title="Rækkefølgen af mønstre, som spilles, når du vælger Afspil sang">Sang</span><span id="song" class="pats"></span><span id="songAdd" class="pats"></span><span class="note" style="margin:0">Rækkefølgen, som “Afspil sang” spiller. × fjerner, + tilføjer sidst.</span></div>
-  </div><button id="clearAll">Ryd aktuelt mønster</button></div></details>
+  </div></div></details>
 <details id="mixerPanel"><summary>Mixer</summary>
 <div class="inside">
   <section>
