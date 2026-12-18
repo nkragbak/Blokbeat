@@ -206,6 +206,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
         <input id="file" type="file" hidden multiple accept="audio/*,.mid,.midi,.json,.wav,.mp3,.ogg,.m4a,.flac">
       </div>
       <div class="btns" style="margin-top:14px">
+        <label>Navn <input id="songName" type="text" maxlength="60" placeholder="blokbeat" spellcheck="false" autocomplete="off" title="Bruges som filnavn, når du gemmer projektet eller eksporterer" style="width:220px"></label>
         <label>Eksportér <select id="what"><option value="pattern">Dette mønster, 2 gange</option><option value="song">Hele sangen</option></select></label>
       </div>
       <div class="btns">
@@ -298,7 +299,7 @@ let sel = 'drums', tool = 'draw', chordMode = false;
 const strip = () => JSON.stringify(P);
 const past = [], future = [];
 function remember(){ past.push(strip()); if(past.length>100) past.shift(); future.length=0; }
-function restore(s){ P = JSON.parse(s); renderAll(); persist(); }
+function restore(s){ const name=P.name; P = JSON.parse(s); P.name=name; renderAll(); persist(); }   // Fortryd ændrer ikke sangens navn
 $('undo').onclick = ()=>{ if(!past.length) return; future.push(strip()); restore(past.pop()); };
 $('redo').onclick = ()=>{ if(!future.length) return; past.push(strip()); restore(future.pop()); };
 let saveT;
@@ -845,6 +846,7 @@ function renderMix(){
 }
 function renderAll(){
   upgrade();
+  $('songName').value=P.name||'';
   $('bpm').value=P.bpm; $('swing').value=P.swing; $('root').value=P.root; $('scale').value=P.scale; $('bars').value=P.bars; $('mode').value=P.mode;
   if(!P.patterns[P.cur]) P.cur=Object.keys(P.patterns)[0];
   for(const t of TRACKS){ const i=P.tracks[t.id].inst; if(i.startsWith('sample:')&&!buffers.has(i.slice(7))) P.tracks[t.id].inst=t.insts[0][0]; }
@@ -956,8 +958,8 @@ async function importFile(f){
   const name=f.name.replace(/\.[^.]+$/,''), ext=(f.name.split('.').pop()||'').toLowerCase();
   try{
     const ab=await f.arrayBuffer();
-    if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); toast(`MIDI-filen “${name}” er importeret`); return; }
-    if (ext==='json'){ remember(); await loadProject(JSON.parse(new TextDecoder().decode(ab))); toast(`Projektet “${name}” er åbnet`); return; }
+    if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret`); return; }
+    if (ext==='json'){ remember(); const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
     ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }
 }
@@ -1011,7 +1013,7 @@ async function loadProject(o){
   for(const t of TRACKS) for(const pt of Object.values(o.patterns)) pt[t.id]??=[];
   P=o; renderAll(); persist();
 }
-$('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile('blokbeat-song.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
+$('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile(fileBase()+'.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
 $('copyCode').onclick=async()=>{ const o=JSON.parse(strip()); o.samples=[]; for(const pt of Object.values(o.patterns)) pt.samples=[]; for(const t of TRACKS) if(o.tracks[t.id].inst.startsWith('sample:')) o.tracks[t.id].inst=t.insts[0][0];
   const code='BLOKBEAT1:'+b64(new TextEncoder().encode(JSON.stringify(o)));
   try{ await navigator.clipboard.writeText(code); toast('Sangkoden er kopieret'); }catch(e){ $('code').hidden=false; $('code').value=code; $('code').select(); toast('Kopiér koden fra feltet'); } };
@@ -1031,8 +1033,11 @@ function wavBytes(chs,sr){ const n=chs[0].length, nc=chs.length, buf=new ArrayBu
   let o=44; for(let i=0;i<n;i++) for(let c=0;c<nc;c++){ const x=Math.max(-1,Math.min(1,chs[c][i])); v.setInt16(o,x<0?x*0x8000:x*0x7fff,true); o+=2; } return buf; }
 const toWav = b => new Blob([wavBytes([b.getChannelData(0),b.getChannelData(1)],b.sampleRate)],{type:'audio/wav'});
 async function busy(btn,fn){ const t=btn.textContent; btn.disabled=true; btn.textContent='Arbejder…'; try{ await fn(); }catch(e){ console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } btn.disabled=false; btn.textContent=t; }
-$('xWav').onclick=e=>busy(e.target,async()=>saveFile('blokbeat.wav',toWav(await render())));
-$('xStems').onclick=e=>busy(e.target,async()=>{ const files=[]; for(const t of TRACKS){ if(!Object.values(P.patterns).some(pt=>pt[t.id].length)) continue; files.push(['blokbeat-'+t.id+'.wav', new Uint8Array(await toWav(await render(t.id)).arrayBuffer())]); } saveFile('blokbeat-stems.zip', new Blob([zip(files)],{type:'application/zip'})); });
+// Sangens navn (P.name) bruges som filnavn ved gem og eksport; tomt navn giver "blokbeat"
+const fileBase = () => (P.name||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,60) || 'blokbeat';
+$('songName').oninput = e=>{ P.name=e.target.value; persist(); };
+$('xWav').onclick=e=>busy(e.target,async()=>saveFile(fileBase()+'.wav',toWav(await render())));
+$('xStems').onclick=e=>busy(e.target,async()=>{ const files=[]; for(const t of TRACKS){ if(!Object.values(P.patterns).some(pt=>pt[t.id].length)) continue; files.push([fileBase()+'-'+t.id+'.wav', new Uint8Array(await toWav(await render(t.id)).arrayBuffer())]); } saveFile(fileBase()+'-stems.zip', new Blob([zip(files)],{type:'application/zip'})); });
 let lameP;
 $('xMp3').onclick=e=>busy(e.target,async()=>{
   lameP ??= new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'; s.onload=ok; s.onerror=()=>{ lameP=null; no(new Error('MP3-koderen kunne ikke hentes')); }; document.head.appendChild(s); });
@@ -1041,7 +1046,7 @@ $('xMp3').onclick=e=>busy(e.target,async()=>{
   const L=conv(b.getChannelData(0)), R=conv(b.getChannelData(1));
   for(let i=0;i<L.length;i+=1152){ const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)); if(m.length) out.push(new Uint8Array(m)); }
   const f=enc.flush(); if(f.length) out.push(new Uint8Array(f));
-  saveFile('blokbeat.mp3', new Blob(out,{type:'audio/mpeg'}));
+  saveFile(fileBase()+'.mp3', new Blob(out,{type:'audio/mpeg'}));
 });
 $('xMidi').onclick=()=>{
   const seq=exportSeq(), n=steps(), TPQ=96, ts=24, prog={saw:38,sub:38,pluck:33,piano:4,pad:89,strings:48,organ:16,marimba:12,lead:81,splk:84,bell:14,bguitar:33,aguitar:25,eclean:27,eguitar:29,nylon:24};
@@ -1058,7 +1063,7 @@ $('xMidi').onclick=()=>{
     const name=[...new TextEncoder().encode(used.length>1?`${t.name} - ${instName(t.id,vi)}`:t.name)]; const out=[0,255,3,...vl(name.length),...name]; if(!isD) out.push(0,0xC0|c,prog[vi]??0);
     let last=0; for(const e of evs){ out.push(...vl(e[0]-last),e[1],e[2],e[3]); last=e[0]; } out.push(0,255,47,0); tracks.push(trk(out)); } }
   const hd=[77,84,104,100,0,0,0,6,0,1,0,tracks.length,0,TPQ];
-  saveFile('blokbeat.mid', new Blob([new Uint8Array([...hd,...tracks.flat()])],{type:'audio/midi'}));
+  saveFile(fileBase()+'.mid', new Blob([new Uint8Array([...hd,...tracks.flat()])],{type:'audio/midi'}));
 };
 
 // store-only zip
