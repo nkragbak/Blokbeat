@@ -107,7 +107,9 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
 .foot{padding:0 16px 30px;color:var(--mute);font-size:13px}
 kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
 #small{border:0;border-radius:16px;padding:22px;max-width:min(92vw,420px);background:var(--bg);color:var(--ink)}
-#small::backdrop{background:#000a}
+#small::backdrop,#exporting::backdrop{background:#000a}
+#exporting{border:0;border-radius:16px;padding:22px;width:min(92vw,420px);background:var(--bg);color:var(--ink)}#exporting h2{margin:0 0 6px}#exporting p{margin:0 0 12px}
+#expBar{width:100%;height:12px;accent-color:var(--acc)}#exporting .btns{margin-top:14px;justify-content:flex-end}
 #small h2{margin-bottom:8px}
 #small p{margin:0 0 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -170,7 +172,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <div class="row">  <label>Swing <input id="swing" type="range" min="0" max="60" value="0"></label>
   <label>Toneart <select id="root"></select></label>
   <select id="scale" aria-label="Skala"></select>
-  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div></div></details>
+  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label></div></div></details>
 <details id="editTools"><summary>Redigering</summary>
 <div class="inside">
 <div class="row">      <button id="tDraw" class="on" title="Tegn (T)">Tegn</button>
@@ -248,6 +250,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <p class="foot">Blokbeat er en tidlig prototype af <a href="https://nkragbak.github.io/projekter.html">Niels Kragbak</a>. Alt kører i din browser, og intet bliver uploadet. Skrift: Rubik (SIL Open Font License, <a href="assets/OFL.txt">licens</a>).</p>
 <div id="drop">Slip for at importere</div>
 <div id="toast" role="status"></div>
+<dialog id="exporting" aria-labelledby="expT"><h2 id="expT">Eksporterer…</h2><p id="expWhat"></p><progress id="expBar" max="1" value="0"></progress><p id="expInfo" class="note">Gør klar…</p><div class="btns"><button id="expCancel">Annullér</button></div></dialog>
 <dialog id="small" aria-labelledby="smallT"><h2 id="smallT">Blokbeat er bedst på en stor skærm</h2><p>Gitteret, mixeren og optagelsen har brug for plads. Åbn Blokbeat på en computer for at få den bedste oplevelse.</p><form method="dialog"><button class="prim">Fortsæt alligevel</button></form></dialog>
 
 <script>
@@ -540,7 +543,7 @@ $('pause').onclick = ()=> playing?pause():pausedAt!==null&&resume();
 // The selected lane is a little taller than the others.
 const grid=$('grid'), gx=grid.getContext('2d'), lab=$('lab'), lx=lab.getContext('2d');
 const HEAD=26, LABW=124;
-let cellW=24, lanes=[], stacked=false;
+let cellW=24, lanes=[], stacked=false, gdpr=1;
 try{ stacked = localStorage.getItem('blokbeat.view')==='stack'; }catch(e){}
 let laneState={}; try{ laneState=JSON.parse(localStorage.getItem('blokbeat.lanes'))||{}; }catch(e){}   // tid -> 'fold' | 'closed' (default: åben)
 const laneOf = tid => laneState[tid]||'open';
@@ -558,14 +561,14 @@ function layout(){
                    : Math.max(11, Math.min(18, Math.floor(170/Math.max(rows.length,1))));
     const h = fold ? 0 : rows.length ? ch*rows.length : (stacked ? 26 : 120);
     const L={tid,rows,all,open,big,fold,y,head,ch,h,idx:new Map(rows.map((r,i)=>[r.p,i]))}; y+=head+h+(stacked?6:0); return L; });
-  const W=cellW*steps(), H=Math.max(y,120), dpr=devicePixelRatio||1;
+  const W=cellW*steps(), H=Math.max(y,120), dpr=gdpr=Math.min(devicePixelRatio||1, 32000/W, Math.sqrt(2.4e8/(W*H)));   // stay inside the browser's canvas size limits (32 takter er meget bredt)
   for (const [cv,cw] of [[grid,W],[lab,LABW]]){ cv.width=cw*dpr; cv.height=H*dpr; cv.style.width=cw+'px'; cv.style.height=H+'px'; cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0); }
   $('empty').style.display = !stacked && !lanes[0].rows.length ? 'flex':'none';
   drawLabels(); drawGrid();
 }
 let playStep=-1;
 function drawGrid(){
-  const W=cellW*steps(), H=grid.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
+  const W=cellW*steps(), H=grid.height/gdpr, css=getComputedStyle(document.body);
   const rgb=(css.backgroundColor.match(/\d+/g)||[255,255,255]).map(Number), dark=(rgb[0]*.3+rgb[1]*.59+rgb[2]*.11)<128;
   gx.clearRect(0,0,W,H); gx.fillStyle=css.backgroundColor; gx.fillRect(0,0,W,H);
   if (stacked && !lanes.length){ gx.font='14px Rubik, sans-serif'; gx.fillStyle=css.color; gx.globalAlpha=.6; gx.textBaseline='middle'; gx.fillText('Klik på et spor foroven for at åbne det igen.',12,49); gx.globalAlpha=1; }
@@ -595,7 +598,7 @@ function drawGrid(){
 }
 function setSel(s0,s1,fine){ let a=Math.min(s0,s1), b=Math.max(s0,s1)+1; if(!fine){ a=Math.floor(a/4)*4; b=Math.ceil(b/4)*4; } selR={a,b:Math.min(b,steps())}; selInfo(); drawGrid(); }
 function drawLabels(){
-  const H=lab.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
+  const H=lab.height/gdpr, css=getComputedStyle(document.body);
   lx.clearRect(0,0,LABW,H); lx.textBaseline='middle';
   const fit=(t,w)=>{ while(lx.measureText(t).width>w&&t.length>2) t=t.slice(0,-1); return t; };
   if (stacked && !lanes.length){ lx.font='500 12px Rubik, sans-serif'; lx.fillStyle=css.color; lx.globalAlpha=.6; lx.fillText('Alle spor er',10,40); lx.fillText('lukket',10,58); lx.globalAlpha=1;
@@ -1022,32 +1025,60 @@ $('pasteCode').onclick=async()=>{ const ta=$('code'); if(ta.hidden||!ta.value.tr
 
 // ---------- export ----------
 function exportSeq(){ return $('what').value==='song' && P.song.length ? P.song.filter(id=>P.patterns[id]) : [P.cur,P.cur]; }
-async function render(only){
-  const seq=exportSeq(), sd=60/P.bpm/4, n=steps(), dur=seq.length*n*sd+2.5, sr=44100;
+async function render(only,prog){
+  const seq=exportSeq(), sd=60/P.bpm/4, n=steps(), total=seq.length*n, dur=total*sd+2.5, sr=44100;
   const oc=new OfflineAudioContext(2,Math.ceil(dur*sr),sr), bus=makeBus(oc); mixBus(bus,only);
-  seq.forEach((pid,k)=>{ for(let s=0;s<n;s++) scheduleStep(bus,pid,s,.05+(k*n+s)*sd+swingOff(s)); });
-  return oc.startRendering();
+  let next=0; const upTo=t=>{ for(;next<total && .05+next*sd<t; next++){ const s=next%n; scheduleStep(bus,seq[Math.floor(next/n)],s,.05+next*sd+swingOff(s)); } };
+  // Noderne lægges ind lidt ad gangen, lige før de skal spille: en graf med tusindvis af ventende lyde gør
+  // renderingen meget langsom. Pauserne (suspend) bruges også til statuslinjen og til Annullér.
+  if (!('suspend' in OfflineAudioContext.prototype)){ upTo(Infinity); if(prog) $('expBar').removeAttribute('value'); return oc.startRendering(); }
+  const step=Math.max(.5,Math.min(2,dur/100)), ahead=step+1;
+  upTo(ahead);
+  return new Promise((ok,no)=>{
+    const plan=t=>oc.suspend(t).then(()=>{ try{ upTo(t+ahead); prog?.(t/dur); if(t+step<dur-.1) plan(t+step); oc.resume(); }catch(e){ no(e); } },no);
+    plan(step); oc.startRendering().then(ok,no);
+  });
 }
 function wavBytes(chs,sr){ const n=chs[0].length, nc=chs.length, buf=new ArrayBuffer(44+n*nc*2), v=new DataView(buf); const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF'); v.setUint32(4,36+n*nc*2,true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,nc,true); v.setUint32(24,sr,true); v.setUint32(28,sr*nc*2,true); v.setUint16(32,nc*2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*nc*2,true);
   let o=44; for(let i=0;i<n;i++) for(let c=0;c<nc;c++){ const x=Math.max(-1,Math.min(1,chs[c][i])); v.setInt16(o,x<0?x*0x8000:x*0x7fff,true); o+=2; } return buf; }
 const toWav = b => new Blob([wavBytes([b.getChannelData(0),b.getChannelData(1)],b.sampleRate)],{type:'audio/wav'});
-async function busy(btn,fn){ const t=btn.textContent; btn.disabled=true; btn.textContent='Arbejder…'; try{ await fn(); }catch(e){ console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } btn.disabled=false; btn.textContent=t; }
+// Eksport kan tage lang tid (32 takter, hele sangen, stems). Et vindue viser, hvor langt den er,
+// et skøn over resten og en Annullér-knap. prog(andel, tekst) opdaterer det.
+let expCancel=null;
+async function busy(btn,fn,what){
+  const t=btn.textContent, dlg=$('exporting'), t0=performance.now(); let cancelled=false;
+  btn.disabled=true; btn.textContent='Arbejder…'; $('expWhat').textContent=what; $('expBar').value=0; $('expInfo').textContent='Gør klar…';
+  dlg.showModal(); expCancel=()=>{ cancelled=true; };
+  const prog=(f,label)=>{ if(cancelled) throw new Error('cancel'); $('expBar').value=f; const el=(performance.now()-t0)/1000, left=f>.04&&el>1 ? Math.round(el*(1-f)/f) : null;
+    $('expInfo').textContent=`${label} ${Math.round(f*100)} %`+(left!==null?` · ca. ${left<60?left+' sek.':Math.round(left/60)+' min.'} tilbage`:''); };
+  prog.cancelled=()=>cancelled;
+  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));   // lad vinduet blive vist, før arbejdet går i gang
+  try{ await fn(prog); }
+  catch(e){ if(cancelled||e.message==='cancel') toast('Eksporten er annulleret'); else { console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } }
+  dlg.close(); expCancel=null; btn.disabled=false; btn.textContent=t;
+}
+$('expCancel').onclick=()=>{ expCancel?.(); $('expInfo').textContent='Annullerer…'; };
+$('exporting').addEventListener('cancel',e=>{ e.preventDefault(); expCancel?.(); });   // Esc annullerer i stedet for bare at lukke vinduet
+const tick0=()=>new Promise(r=>setTimeout(r));
 // Sangens navn (P.name) bruges som filnavn ved gem og eksport; tomt navn giver "blokbeat"
 const fileBase = () => (P.name||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,60) || 'blokbeat';
 $('songName').oninput = e=>{ P.name=e.target.value; persist(); };
-$('xWav').onclick=e=>busy(e.target,async()=>saveFile(fileBase()+'.wav',toWav(await render())));
-$('xStems').onclick=e=>busy(e.target,async()=>{ const files=[]; for(const t of TRACKS){ if(!Object.values(P.patterns).some(pt=>pt[t.id].length)) continue; files.push([fileBase()+'-'+t.id+'.wav', new Uint8Array(await toWav(await render(t.id)).arrayBuffer())]); } saveFile(fileBase()+'-stems.zip', new Blob([zip(files)],{type:'application/zip'})); });
+const expWhat=fmt=>`${fmt} · ${$('what').value==='song'?'hele sangen':'mønster '+P.cur+', 2 gange'}`;
+$('xWav').onclick=e=>busy(e.target,async prog=>{ const b=await render(null,p=>prog(p*.97,'Lyd')); prog(.98,'Gemmer'); await tick0(); saveFile(fileBase()+'.wav',toWav(b)); },expWhat('WAV'));
+$('xStems').onclick=e=>busy(e.target,async prog=>{ const files=[], use=TRACKS.filter(t=>Object.values(P.patterns).some(pt=>pt[t.id].length));
+  for(const [k,t] of use.entries()){ const b=await render(t.id,p=>prog((k+p)/use.length,`Spor ${k+1} af ${use.length} (${t.name}):`)); files.push([fileBase()+'-'+t.id+'.wav', new Uint8Array(await toWav(b).arrayBuffer())]); }
+  prog(1,'Pakker zip-filen'); await tick0(); saveFile(fileBase()+'-stems.zip', new Blob([zip(files)],{type:'application/zip'})); },expWhat('Stems'));
 let lameP;
-$('xMp3').onclick=e=>busy(e.target,async()=>{
+$('xMp3').onclick=e=>busy(e.target,async prog=>{
   lameP ??= new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'; s.onload=ok; s.onerror=()=>{ lameP=null; no(new Error('MP3-koderen kunne ikke hentes')); }; document.head.appendChild(s); });
-  await lameP; const b=await render(), enc=new lamejs.Mp3Encoder(2,b.sampleRate,192), out=[];
+  prog(0,'Henter MP3-koderen'); await lameP; const b=await render(null,p=>prog(p*.7,'Lyd')), enc=new lamejs.Mp3Encoder(2,b.sampleRate,192), out=[];
   const conv=d=>{ const a=new Int16Array(d.length); for(let i=0;i<d.length;i++){ const x=Math.max(-1,Math.min(1,d[i])); a[i]=x<0?x*0x8000:x*0x7fff; } return a; };
   const L=conv(b.getChannelData(0)), R=conv(b.getChannelData(1));
-  for(let i=0;i<L.length;i+=1152){ const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)); if(m.length) out.push(new Uint8Array(m)); }
+  for(let i=0,j=0;i<L.length;i+=1152,j++){ const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)); if(m.length) out.push(new Uint8Array(m)); if(j%400===0){ prog(.7+.3*i/L.length,'Koder MP3'); await tick0(); } }
   const f=enc.flush(); if(f.length) out.push(new Uint8Array(f));
   saveFile(fileBase()+'.mp3', new Blob(out,{type:'audio/mpeg'}));
-});
+},expWhat('MP3'));
 $('xMidi').onclick=()=>{
   const seq=exportSeq(), n=steps(), TPQ=96, ts=24, prog={saw:38,sub:38,pluck:33,piano:4,pad:89,strings:48,organ:16,marimba:12,lead:81,splk:84,bell:14,bguitar:33,aguitar:25,eclean:27,eguitar:29,nylon:24};
   const trk=bytes=>{ const b=new Uint8Array(bytes); return [77,84,114,107,b.length>>>24,(b.length>>16)&255,(b.length>>8)&255,b.length&255,...b]; };
