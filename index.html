@@ -16,7 +16,7 @@
 <style>
 @font-face{font-family:Rubik;src:url(assets/Rubik-latin.woff2) format('woff2');font-weight:300 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#13141b);--panel:light-dark(#f3f4f8,#1c1e28);--line:light-dark(#dfe2ea,#2c2f3d);--ink:light-dark(#16171d,#eef0f6);--mute:light-dark(#5d6170,#9aa0b3);--band:light-dark(#16171d,#0b0c11);--bandink:#fff;
---drums:#ff5a4e;--bass:#2f7cf6;--keys:#f5a700;--melody:#d6308f;--samples:#10a39a;--acc:#ff5a4e}
+--drums:#ff5a4e;--bass:#2f7cf6;--keys:#f5a700;--keys2:#7c5cf0;--melody:#d6308f;--samples:#10a39a;--acc:#ff5a4e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
@@ -45,20 +45,20 @@ header input[type=number]{width:76px}
 input[type=range]{accent-color:var(--acc);width:110px;min-height:24px}
 main{padding:14px 16px 28px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.tabbar{display:flex;gap:12px;align-items:flex-start}
-.tabbar .seg{flex:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:4px}
+.tabbar{display:flex;gap:8px;align-items:flex-start}
+.tabbar .seg{flex:none}.tabbar .seg button{padding:0 12px}
 #gridwrap.stacked #scroller,#gridwrap.stacked #lscroll{max-height:78vh}
 .tabw{flex:none;display:flex;align-items:center;gap:2px;padding-right:6px;border:2px solid transparent;border-radius:12px;background:var(--panel)}
 .tabw.sel{border-color:var(--ink)}
 .tabw.off .tab{opacity:.45}
 .tabw.closed{background:transparent;border:2px dashed var(--line)}
-.tab{display:flex;align-items:center;gap:8px;background:none}
+.tab{display:flex;align-items:center;gap:7px;background:none;padding:0 6px 0 12px;font-size:15px}
 .tab i{width:12px;height:12px;border-radius:4px;display:inline-block}
 .tab small{color:var(--mute);font-size:13px}
-.tabw .ms{min-height:32px;min-width:32px;padding:0 6px;font-size:13px;font-weight:700;background:var(--bg)}
+.tabw .ms{min-height:32px;min-width:26px;padding:0 4px;font-size:13px;font-weight:700;background:var(--bg)}
 .tabw .ms[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#gridwrap{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:112px minmax(0,1fr);background:var(--bg)}
+#gridwrap{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:124px minmax(0,1fr);background:var(--bg)}
 #labels{position:relative;background:var(--panel);border-right:1px solid var(--line)}
 #labels canvas,#grid{display:block}
 #scroller{overflow:auto;max-height:60vh;position:relative}
@@ -107,7 +107,9 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
 .foot{padding:0 16px 30px;color:var(--mute);font-size:13px}
 kbd{background:var(--panel);border-radius:5px;padding:1px 6px;font-size:13px}
 #small{border:0;border-radius:16px;padding:22px;max-width:min(92vw,420px);background:var(--bg);color:var(--ink)}
-#small::backdrop{background:#000a}
+#small::backdrop,#exporting::backdrop{background:#000a}
+#exporting{border:0;border-radius:16px;padding:22px;width:min(92vw,420px);background:var(--bg);color:var(--ink)}#exporting h2{margin:0 0 6px}#exporting p{margin:0 0 12px}
+#expBar{width:100%;height:12px;accent-color:var(--acc)}#exporting .btns{margin-top:14px;justify-content:flex-end}
 #small h2{margin-bottom:8px}
 #small p{margin:0 0 18px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -117,7 +119,7 @@ header .in{padding:16px;gap:16px}h1{margin-right:auto}
 #play{color:#16171d}#play:before{content:"▶  "}#play.on:before{content:"■  "}
 #record:before{content:"●  ";color:#ff675b}
 main{padding-top:22px}.tabbar{flex-direction:row-reverse;justify-content:space-between;align-items:center}
-.tabw{padding:0 6px 0 0}.tab{font-weight:650}.tabw .ms{background:transparent;color:var(--mute)}
+.tabw{padding:0 4px 0 0}.tab{font-weight:650}.tabw .ms{background:transparent;color:var(--mute)}
 .tabw.sel{background:var(--ink)}.tabw.sel .tab{color:var(--bg)}.tabw.sel .ms{color:var(--bg)}
 .tabw .ms[data-m=mute][aria-pressed=true],.strip .ms button[data-m=mute].on{background:#e5484d;color:#fff}
 .tabw .ms[data-m=solo][aria-pressed=true],.strip .ms button[data-m=solo].on{background:#f5c518;color:#16171d}
@@ -143,7 +145,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
     <div id="scroller"><canvas id="grid" tabindex="0" aria-label="Nodegitter. Klik for at sætte en node, træk for at gøre den længere, og klik på en node for at fjerne den."></canvas><div id="empty">Optag eller importér en lyd længere nede, så dukker den op her som en række, du kan spille på i gitteret.</div></div>
   </div>
   <div class="tools">
-    <div class="row">      <select id="inst" aria-label="Lyd til nye noder" title="Lyd til nye noder"></select><button id="instAll" title="Giv alle noder i sporet denne lyd, i alle mønstre">Brug på hele sporet</button>
+    <div class="row">      <select id="inst" aria-label="Lyd til nye noder" title="Lyd til nye noder"></select><button id="instAll" title="Giv alle noder i sporet denne lyd, i alle mønstre">Brug på hele sporet</button><button id="copyKeys" hidden title="Erstat noderne i Akkorder 2 med en kopi af Akkorder, i alle mønstre">Kopiér fra Akkorder</button>
     </div>
     <div class="row">
       <button id="undo" title="Fortryd (Ctrl Z)">Fortryd</button><button id="redo" title="Gendan (Ctrl Shift Z)">Gendan</button><button id="rnd" title="Lav tilfældig musik i dette mønster, i den valgte toneart. Fortryd giver det gamle tilbage">Tilfældig musik</button><button id="clear">Ryd spor</button><button id="clearAll">Ryd alle spor</button>
@@ -170,7 +172,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <div class="row">  <label>Swing <input id="swing" type="range" min="0" max="60" value="0"></label>
   <label>Toneart <select id="root"></select></label>
   <select id="scale" aria-label="Skala"></select>
-  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></label></div></div></details>
+  <label>Takter <select id="bars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label></div></div></details>
 <details id="editTools"><summary>Redigering</summary>
 <div class="inside">
 <div class="row">      <button id="tDraw" class="on" title="Tegn (T)">Tegn</button>
@@ -206,6 +208,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
         <input id="file" type="file" hidden multiple accept="audio/*,.mid,.midi,.json,.wav,.mp3,.ogg,.m4a,.flac">
       </div>
       <div class="btns" style="margin-top:14px">
+        <label>Navn <input id="songName" type="text" maxlength="60" placeholder="blokbeat" spellcheck="false" autocomplete="off" title="Bruges som filnavn, når du gemmer projektet eller eksporterer" style="width:220px"></label>
         <label>Eksportér <select id="what"><option value="pattern">Dette mønster, 2 gange</option><option value="song">Hele sangen</option></select></label>
       </div>
       <div class="btns">
@@ -229,8 +232,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
       <dl class="keys">
         <dt><kbd>Mellemrum</kbd></dt><dd>Afspil eller stop</dd>
         <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Vælg spor</dd>
-        <dt><kbd>Shift 1</kbd>–<kbd>5</kbd></dt><dd>Mute eller unmute et spor</dd>
-        <dt><kbd>Alt 1</kbd>–<kbd>5</kbd></dt><dd>Solo et spor</dd>
+        <dt><kbd>Shift 1</kbd>–<kbd>6</kbd></dt><dd>Mute eller unmute et spor</dd>
+        <dt><kbd>Alt 1</kbd>–<kbd>6</kbd></dt><dd>Solo et spor</dd>
         <dt><kbd>T</kbd> <kbd>S</kbd> <kbd>M</kbd></dt><dd>Værktøj: Tegn, Styrke, Markér</dd>
         <dt><kbd>V</kbd></dt><dd>Skift mellem Ét spor og Multispor</dd>
         <dt><kbd>Ctrl Z</kbd></dt><dd>Fortryd</dd>
@@ -247,6 +250,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <p class="foot">Blokbeat er en tidlig prototype af <a href="https://nkragbak.github.io/projekter.html">Niels Kragbak</a>. Alt kører i din browser, og intet bliver uploadet. Skrift: Rubik (SIL Open Font License, <a href="assets/OFL.txt">licens</a>).</p>
 <div id="drop">Slip for at importere</div>
 <div id="toast" role="status"></div>
+<dialog id="exporting" aria-labelledby="expT"><h2 id="expT">Eksporterer…</h2><p id="expWhat"></p><progress id="expBar" max="1" value="0"></progress><p id="expInfo" class="note">Gør klar…</p><div class="btns"><button id="expCancel">Annullér</button></div></dialog>
 <dialog id="small" aria-labelledby="smallT"><h2 id="smallT">Blokbeat er bedst på en stor skærm</h2><p>Gitteret, mixeren og optagelsen har brug for plads. Åbn Blokbeat på en computer for at få den bedste oplevelse.</p><form method="dialog"><button class="prim">Fortsæt alligevel</button></form></dialog>
 
 <script>
@@ -261,6 +265,7 @@ const TRACKS = [
   {id:'drums',name:'Trommer',insts:[['kit','Elektronisk kit'],['acoustic','Soft kit']]},
   {id:'bass',name:'Bas',lo:33,hi:57,insts:[['saw','Synthbas'],['sub','Subbas'],['pluck','Pluckbas'],['bguitar','Basguitar']]},
   {id:'keys',name:'Akkorder',lo:48,hi:79,insts:[['piano','Keyboard'],['pad','Pad'],['strings','Strings'],['organ','Orgel'],['aguitar','Akustisk guitar'],['eclean','Elguitar (ren)']]},
+  {id:'keys2',name:'Akkorder 2',lo:48,hi:79,def:'aguitar',insts:[['piano','Keyboard'],['pad','Pad'],['strings','Strings'],['organ','Orgel'],['aguitar','Akustisk guitar'],['eclean','Elguitar (ren)']]},
   {id:'melody',name:'Melodi',lo:60,hi:91,insts:[['marimba','Marimba'],['lead','Lead'],['splk','Synth pluck'],['bell','Bells'],['eguitar','Elguitar'],['nylon','Nylonguitar']]},
   {id:'samples',name:'Egne lyde',insts:[['oneshot','One-shot']]}
 ];
@@ -279,8 +284,12 @@ function demo(){
   [[72,2,2],[76,4,2],[74,6,4],[72,12,2],[69,14,2],[72,18,2],[71,20,4],[67,26,6]].forEach(([p,s,l])=>P.melody.push({p,s,l,v:1}));
   return P;
 }
+const CHORDS=['keys','keys2'], PITCHED=['bass','keys','keys2','melody'];
+const trackDefaults = t => ({inst:t.def||t.insts[0][0],vol:t.id==='drums'?.9:t.id==='keys2'?.6:.75,pan:t.id==='keys2'?.25:0,rev:CHORDS.includes(t.id)||t.id==='melody'?.25:.08,dly:t.id==='melody'?.18:0,mute:false,solo:false});
+// Songs from before a track existed (e.g. Akkorder 2) get it empty, with default settings
+function upgrade(){ for(const t of TRACKS){ P.tracks[t.id] ??= trackDefaults(t); for(const pt of Object.values(P.patterns)) pt[t.id] ??= []; } }
 const fresh = () => ({v:1,bpm:100,swing:0,root:0,scale:'minor',bars:2,cur:'A',mode:'pattern',song:['A','A','B','A'],
-  tracks:Object.fromEntries(TRACKS.map(t=>[t.id,{inst:t.insts[0][0],vol:t.id==='drums'?.9:.75,pan:0,rev:t.id==='keys'||t.id==='melody'?.25:.08,dly:t.id==='melody'?.18:0,mute:false,solo:false}])),
+  tracks:Object.fromEntries(TRACKS.map(t=>[t.id,trackDefaults(t)])),
   patterns:{A:demo(),B:(()=>{const b=demo();b.melody=[];b.drums=b.drums.filter(n=>n.p!==3).concat([4,12,20,28,30].map(s=>({p:4,s,l:1,v:1})));return b})()},
   samples:[]});
 let P = fresh();
@@ -293,12 +302,12 @@ let sel = 'drums', tool = 'draw', chordMode = false;
 const strip = () => JSON.stringify(P);
 const past = [], future = [];
 function remember(){ past.push(strip()); if(past.length>100) past.shift(); future.length=0; }
-function restore(s){ P = JSON.parse(s); renderAll(); persist(); }
+function restore(s){ const name=P.name; P = JSON.parse(s); P.name=name; renderAll(); persist(); }   // Fortryd ændrer ikke sangens navn
 $('undo').onclick = ()=>{ if(!past.length) return; future.push(strip()); restore(past.pop()); };
 $('redo').onclick = ()=>{ if(!future.length) return; past.push(strip()); restore(future.pop()); };
 let saveT;
 function persist(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{localStorage.setItem('loopbox.v1',strip())}catch(e){} },300); }
-function load(){ try{ const s=localStorage.getItem('loopbox.v1'); if(s){ const o=JSON.parse(s); if(o&&o.v===1&&o.patterns) { P=o; P.samples=[]; Object.values(P.patterns).forEach(pt=>pt.samples=[]); } } }catch(e){} }
+function load(){ try{ const s=localStorage.getItem('loopbox.v1'); if(s){ const o=JSON.parse(s); if(o&&o.v===1&&o.patterns) { P=o; P.samples=[]; Object.values(P.patterns).forEach(pt=>pt.samples=[]); upgrade(); } } }catch(e){} }
 
 // ---------- rows ----------
 function rowsFor(tid){
@@ -310,7 +319,7 @@ function rowsFor(tid){
 }
 function snapToScale(){
   const sc=SCALES[P.scale][1];
-  for (const pt of Object.values(P.patterns)) for (const tid of ['bass','keys','melody']) {
+  for (const pt of Object.values(P.patterns)) for (const tid of PITCHED) {
     const seen=new Set();
     pt[tid]=pt[tid].map(n=>{let p=n.p,d=0;while(!sc.includes(((p-P.root)%12+12)%12)){d=d<=0?-d+1:-d;p=n.p+d}return{...n,p}}).filter(n=>{const k=n.p+'/'+n.s;if(seen.has(k))return false;seen.add(k);return true});
   }
@@ -415,7 +424,7 @@ function ksBuffer(c,p,kind){
 }
 function guitar(c,amp,kind,tid,p,t,end,G){
   const s=c.createBufferSource(); s.buffer=ksBuffer(c,p,kind);
-  const strum = tid==='keys' ? Math.max(0,p-47)*.0016 : 0, t0=t+strum;      // chords: low strings first, like a downstroke
+  const strum = CHORDS.includes(tid) ? Math.max(0,p-47)*.0016 : 0, t0=t+strum;      // chords: low strings first, like a downstroke
   let dest=amp, lvl=G;
   if (kind==='aguitar'||kind==='nylon'){ const body=filt(c,'peaking',kind==='nylon'?180:210,1.2,amp); body.gain.value=5; dest=filt(c,'highshelf',3500,.7,body); dest.gain.value=kind==='nylon'?-6:2; lvl*=kind==='nylon'?1.8:1.3; }
   else if (kind==='eclean'){ dest=filt(c,'lowpass',4200,.8,amp); lvl*=1.6; }
@@ -483,7 +492,7 @@ const preview = (tid,p,v,i) => { ensureAudio(); note(live,tid,p,ctx.currentTime+
 // picks the sound for new notes. A small white shape on the note shows its variant
 // whenever a track mixes more than one sound in the pattern.
 const SHAPES='●▲■◆▼✚';
-const variants = tid => { const t=TRACKS.find(t=>t.id===tid); return t.insts.map(x=>x[0]).concat(['bass','keys','melody'].includes(tid)?P.samples.map(s=>'sample:'+s.id):[]); };
+const variants = tid => { const t=TRACKS.find(t=>t.id===tid); return t.insts.map(x=>x[0]).concat(PITCHED.includes(tid)?P.samples.map(s=>'sample:'+s.id):[]); };
 const instName = (tid,i) => i?.startsWith('sample:') ? (P.samples.find(s=>'sample:'+s.id===i)?.name||'Sample') : (TRACKS.find(t=>t.id===tid).insts.find(x=>x[0]===i)||[0,i])[1];
 function fillInst(){ for(const pt of Object.values(P.patterns)) for(const t of TRACKS){ if(t.id==='samples') continue; for(const n of pt[t.id]){ if(n.i?.startsWith('sample:')&&!buffers.has(n.i.slice(7))) n.i=t.insts[0][0]; n.i ??= P.tracks[t.id].inst; } } }
 function mark(g,k,cx,cy,r){ g.beginPath(); const sh=k%6;
@@ -533,8 +542,8 @@ $('pause').onclick = ()=> playing?pause():pausedAt!==null&&resume();
 // with ▾ (fold to one line) and × (close; the track's tab above opens it again).
 // The selected lane is a little taller than the others.
 const grid=$('grid'), gx=grid.getContext('2d'), lab=$('lab'), lx=lab.getContext('2d');
-const HEAD=26, LABW=112;
-let cellW=24, lanes=[], stacked=false;
+const HEAD=26, LABW=124;
+let cellW=24, lanes=[], stacked=false, gdpr=1;
 try{ stacked = localStorage.getItem('blokbeat.view')==='stack'; }catch(e){}
 let laneState={}; try{ laneState=JSON.parse(localStorage.getItem('blokbeat.lanes'))||{}; }catch(e){}   // tid -> 'fold' | 'closed' (default: åben)
 const laneOf = tid => laneState[tid]||'open';
@@ -552,14 +561,14 @@ function layout(){
                    : Math.max(11, Math.min(18, Math.floor(170/Math.max(rows.length,1))));
     const h = fold ? 0 : rows.length ? ch*rows.length : (stacked ? 26 : 120);
     const L={tid,rows,all,open,big,fold,y,head,ch,h,idx:new Map(rows.map((r,i)=>[r.p,i]))}; y+=head+h+(stacked?6:0); return L; });
-  const W=cellW*steps(), H=Math.max(y,120), dpr=devicePixelRatio||1;
+  const W=cellW*steps(), H=Math.max(y,120), dpr=gdpr=Math.min(devicePixelRatio||1, 32000/W, Math.sqrt(2.4e8/(W*H)));   // stay inside the browser's canvas size limits (32 takter er meget bredt)
   for (const [cv,cw] of [[grid,W],[lab,LABW]]){ cv.width=cw*dpr; cv.height=H*dpr; cv.style.width=cw+'px'; cv.style.height=H+'px'; cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0); }
   $('empty').style.display = !stacked && !lanes[0].rows.length ? 'flex':'none';
   drawLabels(); drawGrid();
 }
 let playStep=-1;
 function drawGrid(){
-  const W=cellW*steps(), H=grid.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
+  const W=cellW*steps(), H=grid.height/gdpr, css=getComputedStyle(document.body);
   const rgb=(css.backgroundColor.match(/\d+/g)||[255,255,255]).map(Number), dark=(rgb[0]*.3+rgb[1]*.59+rgb[2]*.11)<128;
   gx.clearRect(0,0,W,H); gx.fillStyle=css.backgroundColor; gx.fillRect(0,0,W,H);
   if (stacked && !lanes.length){ gx.font='14px Rubik, sans-serif'; gx.fillStyle=css.color; gx.globalAlpha=.6; gx.textBaseline='middle'; gx.fillText('Klik på et spor foroven for at åbne det igen.',12,49); gx.globalAlpha=1; }
@@ -589,7 +598,7 @@ function drawGrid(){
 }
 function setSel(s0,s1,fine){ let a=Math.min(s0,s1), b=Math.max(s0,s1)+1; if(!fine){ a=Math.floor(a/4)*4; b=Math.ceil(b/4)*4; } selR={a,b:Math.min(b,steps())}; selInfo(); drawGrid(); }
 function drawLabels(){
-  const H=lab.height/(devicePixelRatio||1), css=getComputedStyle(document.body);
+  const H=lab.height/gdpr, css=getComputedStyle(document.body);
   lx.clearRect(0,0,LABW,H); lx.textBaseline='middle';
   const fit=(t,w)=>{ while(lx.measureText(t).width>w&&t.length>2) t=t.slice(0,-1); return t; };
   if (stacked && !lanes.length){ lx.font='500 12px Rubik, sans-serif'; lx.fillStyle=css.color; lx.globalAlpha=.6; lx.fillText('Alle spor er',10,40); lx.fillText('lukket',10,58); lx.globalAlpha=1;
@@ -639,7 +648,7 @@ grid.addEventListener('pointerdown',e=>{
   const pen = tid==='samples' ? undefined : P.tracks[tid].inst;
   if (hit){ drag={mode:'resize',tid,notes:[hit],start:s,moved:false}; return; }
   if (tid==='drums' || tid==='samples'){ const n={p:r.p,s,l:tid==='samples'?4:1,v:1}; if(pen) n.i=pen; list.push(n); preview(tid,r.p,1,pen); drag={mode:'paint',tid,row:r.p,last:s,notes:[n],start:s,moved:false}; changed(); return; }
-  const ps = (tid==='keys'&&chordMode) ? [i,i-2,i-4].map(k=>L.rows[k]?.p).filter(p=>p!==undefined) : [r.p];
+  const ps = (CHORDS.includes(tid)&&chordMode) ? [i,i-2,i-4].map(k=>L.rows[k]?.p).filter(p=>p!==undefined) : [r.p];
   const made = ps.filter(p=>!noteAt(tid,p,s)).map(p=>({p,s,l:1,v:1,i:pen}));
   made.forEach(n=>{ list.push(n); preview(tid,n.p,1,pen); });
   drag={mode:'new',tid,notes:made,start:s,moved:true}; changed();
@@ -793,13 +802,17 @@ function randomMusic(){
   out.melody=out.melody.filter((x,i,a)=>!i||a[i-1].s!==x.s);
   return {notes:out,inst};
 }
-$('rnd').onclick=()=>{ remember(); const r=randomMusic(); Object.assign(pat(),r.notes); for(const t in r.inst){ for(const pt of Object.values(P.patterns)) pt[t].forEach(x=>x.i??=P.tracks[t].inst); P.tracks[t].inst=r.inst[t]; } renderAll(); persist(); if(!playing) start(); toast('Ny tilfældig musik i mønster '+P.cur+'. Tryk igen for en ny, eller Fortryd for at gå tilbage'); };
+$('rnd').onclick=()=>{ remember(); const r=randomMusic(), k2=pat().keys2.length>0; Object.assign(pat(),r.notes); if(k2) pat().keys2=r.notes.keys.map(x=>({...x,i:P.tracks.keys2.inst})); for(const t in r.inst){ for(const pt of Object.values(P.patterns)) pt[t].forEach(x=>x.i??=P.tracks[t].inst); P.tracks[t].inst=r.inst[t]; } renderAll(); persist(); if(!playing) start(); toast('Ny tilfældig musik i mønster '+P.cur+'. Tryk igen for en ny, eller Fortryd for at gå tilbage'); };
 $('clearAll').onclick=()=>{ if(!TRACKS.some(t=>pat()[t.id].length)) return toast('Mønster '+P.cur+' er allerede tomt'); remember(); for(const t of TRACKS) pat()[t.id]=[]; changed(); toast('Alle spor i mønster '+P.cur+' er ryddet. Tryk på Fortryd for at få dem tilbage'); };
 $('inst').onchange=e=>{ P.tracks[sel].inst=e.target.value; renderTabs(); persist(); const vs=variants(sel); toast(`Nye noder får nu ${SHAPES[vs.indexOf(e.target.value)%6]} ${instName(sel,e.target.value)}. Eksisterende noder beholder deres lyd`); };
+// Akkorder 2: copy the chords from Akkorder in every pattern, played with Akkorder 2's own sound
+$('copyKeys').onclick=()=>{ const n=Object.values(P.patterns).reduce((a,pt)=>a+pt.keys.length,0); if(!n) return toast('Akkorder har ingen noder at kopiere');
+  remember(); const i=P.tracks.keys2.inst; for(const pt of Object.values(P.patterns)) pt.keys2=pt.keys.map(x=>({...x,i})); changed();
+  toast(`Akkorder 2 spiller nu de samme akkorder med ${instName('keys2',i)}. Tryk på Fortryd for at gå tilbage`); };
 $('instAll').onclick=()=>{ remember(); const i=P.tracks[sel].inst; for(const pt of Object.values(P.patterns)) pt[sel].forEach(n=>n.i=i); changed(); toast(`Alle noder i ${TRACKS.find(t=>t.id===sel).name} bruger nu ${instName(sel,i)}`); };
 $('addPat').onclick=()=>{ const ids=Object.keys(P.patterns); if(ids.length>=8) return toast('Højst 8 mønstre'); remember(); const id=LETTERS[ids.length]; P.patterns[id]=JSON.parse(JSON.stringify(pat())); P.cur=id; renderAll(); persist(); };
 
-// Mute and solo: available on the track tabs, in the mixer and with Shift/Alt + 1–5
+// Mute and solo: available on the track tabs, in the mixer and with Shift/Alt + 1–6
 const audible = tid => { const anySolo=TRACKS.some(t=>P.tracks[t.id].solo), s=P.tracks[tid]; return !s.mute && (!anySolo || s.solo); };
 function toggleMS(tid,key){ const s=P.tracks[tid]; s[key]=!s[key]; if(s[key]) s[key==='mute'?'solo':'mute']=false; /* et spor er enten mutet eller solo, ikke begge */ if(live) mixBus(live); renderTabs(); renderMix(); drawGrid(); persist();
   const name=TRACKS.find(t=>t.id===tid).name; toast(key==='mute' ? (s.mute?`${name} er mutet`:`${name} spiller igen`) : (s.solo?`Solo på ${name}: kun solo-spor spiller`:`Solo slået fra på ${name}`)); }
@@ -812,7 +825,7 @@ function renderTabs(){
   const t=TRACKS.find(t=>t.id===sel);
   const vs=variants(sel); let opts=vs.map((v,k)=>`<option value="${v}">${SHAPES[k%6]} ${v.startsWith('sample:')?'Din lyd: ':''}${esc(instName(sel,v))}</option>`).join('');
   $('inst').innerHTML=opts; $('inst').value=P.tracks[sel].inst; $('inst').hidden = $('instAll').hidden = sel==='samples';
-  $('chord').hidden = sel!=='keys';
+  $('chord').hidden = !CHORDS.includes(sel); $('copyKeys').hidden = sel!=='keys2';
   document.documentElement.style.setProperty('--acc', COLOR(sel));
 }
 function pick(id){ sel=id; renderTabs(); layout(); selInfo(); }
@@ -835,6 +848,8 @@ function renderMix(){
   $('mix').querySelectorAll('button').forEach(b=>b.onclick=()=>toggleMS(b.dataset.t,b.dataset.m));
 }
 function renderAll(){
+  upgrade();
+  $('songName').value=P.name||'';
   $('bpm').value=P.bpm; $('swing').value=P.swing; $('root').value=P.root; $('scale').value=P.scale; $('bars').value=P.bars; $('mode').value=P.mode;
   if(!P.patterns[P.cur]) P.cur=Object.keys(P.patterns)[0];
   for(const t of TRACKS){ const i=P.tracks[t.id].inst; if(i.startsWith('sample:')&&!buffers.has(i.slice(7))) P.tracks[t.id].inst=t.insts[0][0]; }
@@ -855,7 +870,7 @@ document.addEventListener('keydown',e=>{
   else if (mod && k==='v' && clip){ e.preventDefault(); doPaste(); }
   else if ((e.key==='Delete'||e.key==='Backspace') && selR && tool==='sel'){ e.preventDefault(); doDel(); }
   else if (e.key==='Escape' && selR){ selR=null; selInfo(); drawGrid(); }
-  else if ((e.shiftKey||e.altKey) && !mod && /^Digit[1-5]$/.test(e.code)){ e.preventDefault(); toggleMS(TRACKS[+e.code.slice(5)-1].id, e.shiftKey?'mute':'solo'); }
+  else if ((e.shiftKey||e.altKey) && !mod && /^Digit[1-6]$/.test(e.code)){ e.preventDefault(); toggleMS(TRACKS[+e.code.slice(5)-1].id, e.shiftKey?'mute':'solo'); }
   else if (mod || e.altKey) return;
   else if (k==='v') setView(stacked?'single':'stack');
   else if (k==='t') setTool('draw'); else if (k==='s') setTool('vel'); else if (k==='m') setTool('sel');
@@ -946,8 +961,8 @@ async function importFile(f){
   const name=f.name.replace(/\.[^.]+$/,''), ext=(f.name.split('.').pop()||'').toLowerCase();
   try{
     const ab=await f.arrayBuffer();
-    if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); toast(`MIDI-filen “${name}” er importeret`); return; }
-    if (ext==='json'){ remember(); await loadProject(JSON.parse(new TextDecoder().decode(ab))); toast(`Projektet “${name}” er åbnet`); return; }
+    if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret`); return; }
+    if (ext==='json'){ remember(); const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
     ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }
 }
@@ -1001,7 +1016,7 @@ async function loadProject(o){
   for(const t of TRACKS) for(const pt of Object.values(o.patterns)) pt[t.id]??=[];
   P=o; renderAll(); persist();
 }
-$('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile('blokbeat-song.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
+$('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile(fileBase()+'.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
 $('copyCode').onclick=async()=>{ const o=JSON.parse(strip()); o.samples=[]; for(const pt of Object.values(o.patterns)) pt.samples=[]; for(const t of TRACKS) if(o.tracks[t.id].inst.startsWith('sample:')) o.tracks[t.id].inst=t.insts[0][0];
   const code='BLOKBEAT1:'+b64(new TextEncoder().encode(JSON.stringify(o)));
   try{ await navigator.clipboard.writeText(code); toast('Sangkoden er kopieret'); }catch(e){ $('code').hidden=false; $('code').value=code; $('code').select(); toast('Kopiér koden fra feltet'); } };
@@ -1010,29 +1025,60 @@ $('pasteCode').onclick=async()=>{ const ta=$('code'); if(ta.hidden||!ta.value.tr
 
 // ---------- export ----------
 function exportSeq(){ return $('what').value==='song' && P.song.length ? P.song.filter(id=>P.patterns[id]) : [P.cur,P.cur]; }
-async function render(only){
-  const seq=exportSeq(), sd=60/P.bpm/4, n=steps(), dur=seq.length*n*sd+2.5, sr=44100;
+async function render(only,prog){
+  const seq=exportSeq(), sd=60/P.bpm/4, n=steps(), total=seq.length*n, dur=total*sd+2.5, sr=44100;
   const oc=new OfflineAudioContext(2,Math.ceil(dur*sr),sr), bus=makeBus(oc); mixBus(bus,only);
-  seq.forEach((pid,k)=>{ for(let s=0;s<n;s++) scheduleStep(bus,pid,s,.05+(k*n+s)*sd+swingOff(s)); });
-  return oc.startRendering();
+  let next=0; const upTo=t=>{ for(;next<total && .05+next*sd<t; next++){ const s=next%n; scheduleStep(bus,seq[Math.floor(next/n)],s,.05+next*sd+swingOff(s)); } };
+  // Noderne lægges ind lidt ad gangen, lige før de skal spille: en graf med tusindvis af ventende lyde gør
+  // renderingen meget langsom. Pauserne (suspend) bruges også til statuslinjen og til Annullér.
+  if (!('suspend' in OfflineAudioContext.prototype)){ upTo(Infinity); if(prog) $('expBar').removeAttribute('value'); return oc.startRendering(); }
+  const step=Math.max(.5,Math.min(2,dur/100)), ahead=step+1;
+  upTo(ahead);
+  return new Promise((ok,no)=>{
+    const plan=t=>oc.suspend(t).then(()=>{ try{ upTo(t+ahead); prog?.(t/dur); if(t+step<dur-.1) plan(t+step); oc.resume(); }catch(e){ no(e); } },no);
+    plan(step); oc.startRendering().then(ok,no);
+  });
 }
 function wavBytes(chs,sr){ const n=chs[0].length, nc=chs.length, buf=new ArrayBuffer(44+n*nc*2), v=new DataView(buf); const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF'); v.setUint32(4,36+n*nc*2,true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,nc,true); v.setUint32(24,sr,true); v.setUint32(28,sr*nc*2,true); v.setUint16(32,nc*2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*nc*2,true);
   let o=44; for(let i=0;i<n;i++) for(let c=0;c<nc;c++){ const x=Math.max(-1,Math.min(1,chs[c][i])); v.setInt16(o,x<0?x*0x8000:x*0x7fff,true); o+=2; } return buf; }
 const toWav = b => new Blob([wavBytes([b.getChannelData(0),b.getChannelData(1)],b.sampleRate)],{type:'audio/wav'});
-async function busy(btn,fn){ const t=btn.textContent; btn.disabled=true; btn.textContent='Arbejder…'; try{ await fn(); }catch(e){ console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } btn.disabled=false; btn.textContent=t; }
-$('xWav').onclick=e=>busy(e.target,async()=>saveFile('blokbeat.wav',toWav(await render())));
-$('xStems').onclick=e=>busy(e.target,async()=>{ const files=[]; for(const t of TRACKS){ if(!Object.values(P.patterns).some(pt=>pt[t.id].length)) continue; files.push(['blokbeat-'+t.id+'.wav', new Uint8Array(await toWav(await render(t.id)).arrayBuffer())]); } saveFile('blokbeat-stems.zip', new Blob([zip(files)],{type:'application/zip'})); });
+// Eksport kan tage lang tid (32 takter, hele sangen, stems). Et vindue viser, hvor langt den er,
+// et skøn over resten og en Annullér-knap. prog(andel, tekst) opdaterer det.
+let expCancel=null;
+async function busy(btn,fn,what){
+  const t=btn.textContent, dlg=$('exporting'), t0=performance.now(); let cancelled=false;
+  btn.disabled=true; btn.textContent='Arbejder…'; $('expWhat').textContent=what; $('expBar').value=0; $('expInfo').textContent='Gør klar…';
+  dlg.showModal(); expCancel=()=>{ cancelled=true; };
+  const prog=(f,label)=>{ if(cancelled) throw new Error('cancel'); $('expBar').value=f; const el=(performance.now()-t0)/1000, left=f>.04&&el>1 ? Math.round(el*(1-f)/f) : null;
+    $('expInfo').textContent=`${label} ${Math.round(f*100)} %`+(left!==null?` · ca. ${left<60?left+' sek.':Math.round(left/60)+' min.'} tilbage`:''); };
+  prog.cancelled=()=>cancelled;
+  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));   // lad vinduet blive vist, før arbejdet går i gang
+  try{ await fn(prog); }
+  catch(e){ if(cancelled||e.message==='cancel') toast('Eksporten er annulleret'); else { console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } }
+  dlg.close(); expCancel=null; btn.disabled=false; btn.textContent=t;
+}
+$('expCancel').onclick=()=>{ expCancel?.(); $('expInfo').textContent='Annullerer…'; };
+$('exporting').addEventListener('cancel',e=>{ e.preventDefault(); expCancel?.(); });   // Esc annullerer i stedet for bare at lukke vinduet
+const tick0=()=>new Promise(r=>setTimeout(r));
+// Sangens navn (P.name) bruges som filnavn ved gem og eksport; tomt navn giver "blokbeat"
+const fileBase = () => (P.name||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,60) || 'blokbeat';
+$('songName').oninput = e=>{ P.name=e.target.value; persist(); };
+const expWhat=fmt=>`${fmt} · ${$('what').value==='song'?'hele sangen':'mønster '+P.cur+', 2 gange'}`;
+$('xWav').onclick=e=>busy(e.target,async prog=>{ const b=await render(null,p=>prog(p*.97,'Lyd')); prog(.98,'Gemmer'); await tick0(); saveFile(fileBase()+'.wav',toWav(b)); },expWhat('WAV'));
+$('xStems').onclick=e=>busy(e.target,async prog=>{ const files=[], use=TRACKS.filter(t=>Object.values(P.patterns).some(pt=>pt[t.id].length));
+  for(const [k,t] of use.entries()){ const b=await render(t.id,p=>prog((k+p)/use.length,`Spor ${k+1} af ${use.length} (${t.name}):`)); files.push([fileBase()+'-'+t.id+'.wav', new Uint8Array(await toWav(b).arrayBuffer())]); }
+  prog(1,'Pakker zip-filen'); await tick0(); saveFile(fileBase()+'-stems.zip', new Blob([zip(files)],{type:'application/zip'})); },expWhat('Stems'));
 let lameP;
-$('xMp3').onclick=e=>busy(e.target,async()=>{
+$('xMp3').onclick=e=>busy(e.target,async prog=>{
   lameP ??= new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'; s.onload=ok; s.onerror=()=>{ lameP=null; no(new Error('MP3-koderen kunne ikke hentes')); }; document.head.appendChild(s); });
-  await lameP; const b=await render(), enc=new lamejs.Mp3Encoder(2,b.sampleRate,192), out=[];
+  prog(0,'Henter MP3-koderen'); await lameP; const b=await render(null,p=>prog(p*.7,'Lyd')), enc=new lamejs.Mp3Encoder(2,b.sampleRate,192), out=[];
   const conv=d=>{ const a=new Int16Array(d.length); for(let i=0;i<d.length;i++){ const x=Math.max(-1,Math.min(1,d[i])); a[i]=x<0?x*0x8000:x*0x7fff; } return a; };
   const L=conv(b.getChannelData(0)), R=conv(b.getChannelData(1));
-  for(let i=0;i<L.length;i+=1152){ const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)); if(m.length) out.push(new Uint8Array(m)); }
+  for(let i=0,j=0;i<L.length;i+=1152,j++){ const m=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)); if(m.length) out.push(new Uint8Array(m)); if(j%400===0){ prog(.7+.3*i/L.length,'Koder MP3'); await tick0(); } }
   const f=enc.flush(); if(f.length) out.push(new Uint8Array(f));
-  saveFile('blokbeat.mp3', new Blob(out,{type:'audio/mpeg'}));
-});
+  saveFile(fileBase()+'.mp3', new Blob(out,{type:'audio/mpeg'}));
+},expWhat('MP3'));
 $('xMidi').onclick=()=>{
   const seq=exportSeq(), n=steps(), TPQ=96, ts=24, prog={saw:38,sub:38,pluck:33,piano:4,pad:89,strings:48,organ:16,marimba:12,lead:81,splk:84,bell:14,bguitar:33,aguitar:25,eclean:27,eguitar:29,nylon:24};
   const trk=bytes=>{ const b=new Uint8Array(bytes); return [77,84,114,107,b.length>>>24,(b.length>>16)&255,(b.length>>8)&255,b.length&255,...b]; };
@@ -1048,7 +1094,7 @@ $('xMidi').onclick=()=>{
     const name=[...new TextEncoder().encode(used.length>1?`${t.name} - ${instName(t.id,vi)}`:t.name)]; const out=[0,255,3,...vl(name.length),...name]; if(!isD) out.push(0,0xC0|c,prog[vi]??0);
     let last=0; for(const e of evs){ out.push(...vl(e[0]-last),e[1],e[2],e[3]); last=e[0]; } out.push(0,255,47,0); tracks.push(trk(out)); } }
   const hd=[77,84,104,100,0,0,0,6,0,1,0,tracks.length,0,TPQ];
-  saveFile('blokbeat.mid', new Blob([new Uint8Array([...hd,...tracks.flat()])],{type:'audio/midi'}));
+  saveFile(fileBase()+'.mid', new Blob([new Uint8Array([...hd,...tracks.flat()])],{type:'audio/midi'}));
 };
 
 // store-only zip
