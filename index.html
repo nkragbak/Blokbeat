@@ -206,6 +206,9 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
       <div class="btns">
         <button id="xWav">WAV</button><button id="xMp3">MP3</button><button id="xStems">Stems (WAV pr. spor)</button><button id="xMidi">MIDI</button><button id="xProj">Gem projekt</button>
       </div>
+      <div class="btns" id="dirRow" hidden>
+        <button id="pickDir">Vælg mappe</button><button id="dlDir" hidden>Brug Overførsler</button><span id="dirName" class="note"></span>
+      </div>
       <div class="btns" style="margin-top:14px">
         <button id="copyCode">Kopiér sangkode</button><button id="pasteCode">Indlæs sangkode</button>
       </div>
@@ -897,9 +900,39 @@ function zip(files){ const parts=[], cen=[]; let off=0; const le=(n,b)=>Array.fr
   return new Blob([...parts,...cen,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...le(files.length,2),...le(files.length,2),...le(cs,4),...le(off,4),0,0])]);
 }
 
+// Gem i en mappe (fx Dokumenter/Blokbeat) med File System Access API, hvor browseren kan (Chrome, Edge).
+// Mappen huskes i IndexedDB. Ellers, eller hvis det mislykkes, bruges almindelig download.
+const canDir = 'showDirectoryPicker' in window && window.top===window;
+const idb = (mode,fn)=>new Promise((res,rej)=>{ const o=indexedDB.open('blokbeat.fs',1); o.onupgradeneeded=()=>o.result.createObjectStore('h'); o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{ const t=o.result.transaction('h',mode), r=fn(t.objectStore('h')); t.oncomplete=()=>{ res(r?.result); o.result.close(); }; t.onerror=()=>rej(t.error); }; });
+let dirH = null, dirLoaded = false;
+async function getDir(){ if(!dirLoaded){ dirLoaded=true; try{ dirH=await idb('readonly',st=>st.get('dir'))||null; }catch(e){} } return dirH; }
+async function pickDir(){
+  const d=await window.showDirectoryPicker({id:'blokbeat',mode:'readwrite',startIn:'documents'});
+  dirH = d.name==='Blokbeat' ? d : await d.getDirectoryHandle('Blokbeat',{create:true});
+  try{ await idb('readwrite',st=>st.put(dirH,'dir')); }catch(e){}
+  try{ localStorage.removeItem('blokbeat.dir'); }catch(e){}
+  showDir(); return dirH;
+}
+async function forgetDir(){ dirH=null; try{ await idb('readwrite',st=>st.delete('dir')); }catch(e){} try{ localStorage.setItem('blokbeat.dir','off'); }catch(e){} showDir(); }
+function showDir(){ $('dirName').textContent = dirH ? 'Gemmer i mappen '+dirH.name : 'Gemmer i Overførsler'; $('pickDir').textContent = dirH ? 'Skift mappe' : 'Gem i Dokumenter/Blokbeat'; $('dlDir').hidden=!dirH; }
+async function freeName(d,name){ const m=name.match(/^(.*?)(\.[^.]*)?$/); for(let i=1;;i++){ const n=i===1?name:`${m[1]} (${i})${m[2]||''}`; try{ await d.getFileHandle(n); }catch(e){ return n; } } }
+async function saveToDir(name,blob){
+  let d=await getDir();
+  if(!d){ let off=false; try{ off=localStorage.getItem('blokbeat.dir')==='off'; }catch(e){} if(off) return false;
+    try{ d=await pickDir(); }catch(e){ if(e?.name==='AbortError') await forgetDir(); return false; } }
+  if(await d.queryPermission({mode:'readwrite'})!=='granted' && await d.requestPermission({mode:'readwrite'})!=='granted') return false;
+  const n=await freeName(d,name), w=await (await d.getFileHandle(n,{create:true})).createWritable();
+  await w.write(blob); await w.close(); toast(`${n} er gemt i mappen ${d.name}`); return true;
+}
+if (canDir){ $('dirRow').hidden=false; getDir().then(showDir);
+  $('pickDir').onclick=()=>pickDir().then(d=>toast('Filer gemmes nu i mappen '+d.name)).catch(e=>{ if(e?.name!=='AbortError') toast('Mappen kunne ikke vælges'); });
+  $('dlDir').onclick=()=>forgetDir().then(()=>toast('Filer gemmes nu i Overførsler')); }
+
 // downloads: Claude page capability when present, plain browser download otherwise
 const dlP = window.claude?.use ? window.claude.use('downloads').catch(()=>null) : Promise.resolve(null);
 async function saveFile(name,blob){
+  if (canDir){ try{ if(await saveToDir(name,blob)) return; }catch(e){ console.warn(e); } }
   const dl = await Promise.race([dlP, new Promise(r=>setTimeout(()=>r(null),1500))]);
   if (dl){
     try{ await dl.save({filename:name,data:blob}); toast(name+' er gemt'); return; }
