@@ -434,9 +434,9 @@ function ksBuffer(c,p,kind){
   for(let n=0;n<len;n++) out[n]/=peak;
   b=c.createBuffer(1,len,sr); b.copyToChannel(out,0); ksCache.set(key,b); return b;
 }
-function guitar(c,amp,kind,tid,p,t,end,G){
+function guitar(c,amp,kind,tid,p,t,end,G,ns){
   const s=c.createBufferSource(); s.buffer=ksBuffer(c,p,kind);
-  const strum = CHORDS.includes(tid) ? Math.max(0,p-47)*.0016 : 0, t0=t+strum;      // chords: low strings first, like a downstroke
+  const strum = !ns && CHORDS.includes(tid) ? Math.max(0,p-47)*.0016 : 0, t0=t+strum;      // chords: low strings first, like a downstroke
   let dest=amp, lvl=G;
   if (kind==='aguitar'||kind==='nylon'){ const body=filt(c,'peaking',kind==='nylon'?180:210,1.2,amp); body.gain.value=5; dest=filt(c,'highshelf',3500,.7,body); dest.gain.value=kind==='nylon'?-6:2; lvl*=kind==='nylon'?1.8:1.3; }
   else if (kind==='eclean'){ dest=filt(c,'lowpass',4200,.8,amp); lvl*=1.6; }
@@ -452,8 +452,8 @@ function guitar(c,amp,kind,tid,p,t,end,G){
 // Filerne hentes først, når instrumentet bruges. Indtil de er hentet (eller hvis de ikke kan hentes),
 // spiller den syntetiske lyd i stedet (syn).
 const SAMPLED={ // laveste og højeste optagelse, niveau, udklingning efter noden (s), syntetisk reserve
-  flygel:{lo:45,hi:93,g:2.3,rel:.22,syn:'piano'}, strings:{lo:45,hi:81,g:.54,rel:.35}, aguitar:{lo:45,hi:81,g:1.3,rel:.3},
-  nylon:{lo:57,hi:93,g:1.85,rel:.3}, bguitar:{lo:30,hi:60,g:1.2,rel:.07}, marimba:{lo:57,hi:93,g:1.2,rel:.5},
+  flygel:{lo:45,hi:93,g:2.3,rel:.22,syn:'piano'}, strings:{lo:45,hi:81,g:.54,rel:.35}, aguitar:{lo:39,hi:81,g:1.3,rel:.3},
+  nylon:{lo:39,hi:93,g:1.85,rel:.3}, bguitar:{lo:30,hi:60,g:1.2,rel:.07}, marimba:{lo:57,hi:93,g:1.2,rel:.5},
   acoustic:{drums:[1.7,1.8,.85,1.1,.7,.85,1.1],g:.95}};   // trommer: niveau pr. trommelyd
 const sampSets=new Map(); // navn -> {ready, map: nøgle -> {buf, off}}
 let decCtx;
@@ -480,17 +480,17 @@ function playSample(c,dest,set,key,rate,t,end,G,rel){
   s.start(t,x.off); s.stop(stop);
 }
 // Spiller noden fra samples og svarer true, eller svarer false, så den syntetiske lyd bruges
-function sampled(c,dest,tid,inst,p,t,end,v,G){
+function sampled(c,dest,tid,inst,p,t,end,v,G,ns){
   const S=SAMPLED[inst]; if(!S) return false;
   const set=sampSets.get(inst); if(!set){ loadSet(inst); return false; } if(!set.ready) return false;
   if(S.drums){ playSample(c,dest,set,p,1,t,null,[.4,.75,1][v]*S.g*S.drums[p],0); return true; }
   const k=Math.max(S.lo,Math.min(S.hi,S.lo+Math.round((p-S.lo)/3)*3));
   let out=dest; if(v===0&&inst!=='strings'){ out=filt(c,'lowpass',3200,.6,dest); }   // svage anslag lyder blødere
-  const t0 = CHORDS.includes(tid)&&(inst==='aguitar'||inst==='nylon') ? t+Math.max(0,p-47)*.0016 : t;   // guitarakkorder: nedslag
+  const t0 = !ns && CHORDS.includes(tid)&&(inst==='aguitar'||inst==='nylon') ? t+Math.max(0,p-47)*.0016 : t;   // guitarakkorder: nedslag
   playSample(c,out,set,k,2**((p-k)/12),t0,end,G*S.g,S.rel); return true;
 }
-function note(bus,tid,p,t,dur,v,ni){
-  const c=bus.c, dest=bus.tr[tid].in, inst=ni||P.tracks[tid].inst, G=[.42,.72,1][v??1], end=t+dur;
+function note(bus,tid,p,t,dur,v,ni,o){   // o: {ns: spil uden eget anslag, gm: ekstra niveau} – bruges af strum()
+  const c=bus.c, dest=bus.tr[tid].in, inst=ni||P.tracks[tid].inst, G=[.42,.72,1][v??1]*(o?.gm??1), end=t+dur, ns=o?.ns;
   if (tid==='drums') return sampled(c,dest,tid,inst,p,t,null,v??1,G) || drum(c,dest,p,t,v??1,inst==='acoustic');
   if (tid==='samples' || inst.startsWith('sample:')) {
     const id = tid==='samples' ? p : inst.slice(7), buf=buffers.get(id); if(!buf) return;
@@ -499,9 +499,9 @@ function note(bus,tid,p,t,dur,v,ni){
     const stop = Math.min(end, t+buf.duration/s.playbackRate.value);
     g.gain.setValueAtTime(G,stop); g.gain.linearRampToValueAtTime(0,stop+.02); s.start(t); s.stop(stop+.03); return;
   }
-  if (sampled(c,dest,tid,inst,p,t,end,v??1,G)) return;
+  if (sampled(c,dest,tid,inst,p,t,end,v??1,G,ns)) return;
   const f=mtof(p), amp=c.createGain(); amp.gain.value=0; amp.connect(dest);
-  if (GTR[inst]) return guitar(c,amp,inst,tid,p,t,end,G);
+  if (GTR[inst]) return guitar(c,amp,inst,tid,p,t,end,G,ns);
   switch(SAMPLED[inst]?.syn||inst){
     case 'saw': { // synth bass: two detuned saws and a sub, filter sweep, light drive
       const stop=adsr(amp.gain,t,.004,.3,.75,end,.07,G*.47), drv=shaper(c,1.8,amp), lp=filt(c,'lowpass',f*3,4,drv);
@@ -564,7 +564,36 @@ const stepDur = () => 60/P.bpm/4;
 const sequence = () => P.mode==='song' && P.song.length ? P.song.filter(id=>P.patterns[id]) : [P.cur];
 function scheduleStep(bus,pid,s,t){
   const pt=P.patterns[pid], sd=stepDur();
-  for (const t2 of TRACKS) for (const n of pt[t2.id]) if (n.s===s) note(bus,t2.id,n.p,t,n.l*sd,n.v,n.i);
+  for (const t2 of TRACKS){
+    const ns=pt[t2.id].filter(n=>n.s===s); if(!ns.length) continue;
+    const skip=new Set(), gtr = CHORDS.includes(t2.id) ? ns.filter(n=>STRUM.includes(n.i||P.tracks[t2.id].inst)) : [];
+    for (const inst of new Set(gtr.map(n=>n.i||P.tracks[t2.id].inst))){ const g=gtr.filter(n=>(n.i||P.tracks[t2.id].inst)===inst);
+      if (new Set(g.map(n=>n.p%12)).size>=3 && strum(bus,t2.id,inst,g,pt[t2.id],s,t,sd)) g.forEach(n=>skip.add(n)); }
+    for (const n of ns) if(!skip.has(n)) note(bus,t2.id,n.p,t,n.l*sd,n.v,n.i);
+  }
+}
+// Guitarakkorder (Akustisk guitar og Nylonguitar på akkordsporene) spilles som et slag over strengene.
+// Akkorden lægges på et guitargreb i stemningen E-A-D-G-H-E, med akkordens dybeste tone som bas og
+// bånd 0–4 (åbne greb). På slaget slås der ned fra den dybeste streng. Mellem slagene slås der op,
+// svagere og kun på de høje strenge. Sangen gemmes uændret; MIDI-eksport har noderne, som de er tegnet.
+const STRUM=['aguitar','nylon'], TUNING=[40,45,50,55,59,64];
+function gripFor(ps){
+  const pcs=new Set(ps.map(p=>p%12)), root=Math.min(...ps)%12, grip=[];
+  let first=-1; for(let k=0;k<3&&first<0;k++) for(let f=0;f<=4;f++) if((TUNING[k]+f)%12===root){ first=k; break; }
+  if(first<0) return null;
+  for(let k=first;k<6;k++) for(let f=0;f<=4;f++){ const q=TUNING[k]+f; if(pcs.has(q%12)&&(k>first||q%12===root)){ grip.push(q); break; } }
+  // mangler en tone i akkorden (fx septimen), så flyt en fordoblet tone på de høje strenge over på den
+  for(const pc of pcs) if(!grip.some(q=>q%12===pc)) for(let j=grip.length-1;j>0;j--){
+    if(grip.filter(q=>q%12===grip[j]%12).length<2) continue; const k=first+j, f=[0,1,2,3,4].find(f=>(TUNING[k]+f)%12===pc); if(f!==undefined){ grip[j]=TUNING[k]+f; break; } }
+  return grip;
+}
+function strum(bus,tid,inst,ns,all,s,t,sd){
+  const grip=gripFor(ns.map(n=>n.p)); if(!grip) return false;
+  const up = s%2===1 || (s%4===2 && !all.some(n=>n.s===s-1||n.s===s+1));   // 8.-dele: op på offbeat; 16.-dele: op på hver anden
+  const strs = up ? grip.slice(-4).reverse() : grip, h=((s*7919)%13)/13;      // lille, fast variation fra slag til slag
+  const span=(up?.02:.034)*(.8+.4*h), d=span/Math.max(1,strs.length-1), dur=Math.max(...ns.map(n=>n.l))*sd, v=Math.max(...ns.map(n=>n.v??1));
+  strs.forEach((p,k)=>note(bus,tid,p,t+k*d,dur,v,inst,{ns:1,gm:(up?.5:.68)*(1-.04*k)}));
+  return true;
 }
 function swingOff(s){ return s%2 ? P.swing/100*stepDur()*.66 : 0; }
 function tick(){

@@ -5,14 +5,15 @@ import os, struct, subprocess, sys, numpy as np
 SF2 = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
 OUT = sys.argv[1]
 TMP = sys.argv[2]
+ONLY = sys.argv[3:]   # optional: render only these instruments ('drums' for the kit)
 SR = 44100
 
 # name: (program, lo, hi, step, hold, tail, stereo, velocity)
 INST = {
   'flygel':  (0,  45, 93, 3, 4.5, 1.5, True, 100),
   'strings': (48, 45, 81, 3, 7.0, 1.2, True, 100),
-  'aguitar': (25, 45, 81, 3, 4.0, 1.0, False, 100),
-  'nylon':   (24, 57, 93, 3, 3.5, 1.0, False, 100),
+  'aguitar': (25, 39, 81, 3, 4.0, 1.0, False, 100),
+  'nylon':   (24, 39, 93, 3, 3.5, 1.0, False, 100),
   'bguitar': (33, 30, 60, 3, 3.0, .6, False, 105),
   'marimba': (12, 57, 93, 3, 2.0, .6, False, 100),
 }
@@ -69,10 +70,12 @@ def job(name, items, stereo):
 
 os.makedirs(TMP, exist_ok=True)
 for name, (prog, lo, hi, step, hold, tail, stereo, vel) in INST.items():
+  if ONLY and name not in ONLY: continue
   items = {}
   for p in range(lo, hi + 1, step):
     m = os.path.join(TMP, f'{name}_{p}.mid'); midi(m, 0, prog, p, vel, hold, tail); items[p] = render(m)
   job(name, items, stereo)
+if ONLY and 'drums' not in ONLY: sys.exit()
 items = {}
 for k, p in enumerate(DRUMS):
   m = os.path.join(TMP, f'drum_{k}.mid'); midi(m, 9, None, p, 110, .1, 2.5); items[k] = render(m)
