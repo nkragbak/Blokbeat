@@ -63,7 +63,7 @@ main{padding:14px 16px 28px}
 #labels canvas,#grid{display:block}
 #scroller{overflow:auto;max-height:60vh;position:relative}
 #lscroll{overflow:hidden;max-height:60vh}
-#grid{touch-action:none;cursor:crosshair}
+#grid{touch-action:manipulation;cursor:crosshair}
 #empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mute);pointer-events:none}
 .tools{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .pats{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -720,13 +720,14 @@ function cellAt(e){ const r=grid.getBoundingClientRect(), y=e.clientY-r.top, s=M
   const L=lanes.find(L=>y>=L.y&&y<L.y+L.head+L.h)||null; if(!L) return {s,L:null,i:-1,head:false};
   const yy=y-L.y-L.head; return {s,L,head:yy<0,i:yy<0?-1:Math.floor(yy/L.ch)}; }
 const noteAt = (tid,p,s) => pat()[tid].find(n=>n.p===p && s>=n.s && s<n.s+(tid==='drums'?1:n.l));
-grid.addEventListener('contextmenu',e=>{ e.preventDefault(); const {s,L,i}=cellAt(e), r=L?.rows[i]; if(!r) return; const n=noteAt(L.tid,r.p,s); if(n){ remember(); pat()[L.tid].splice(pat()[L.tid].indexOf(n),1); changed(); }});
-grid.addEventListener('pointerdown',e=>{
+grid.addEventListener('contextmenu',e=>{ e.preventDefault(); if(tp||performance.now()-touchEnd<800) return; const {s,L,i}=cellAt(e), r=L?.rows[i]; if(!r) return; const n=noteAt(L.tid,r.p,s); if(n){ remember(); pat()[L.tid].splice(pat()[L.tid].indexOf(n),1); changed(); }});
+const capture=id=>{ try{ grid.setPointerCapture(id); }catch(e){} };   // et kort touch-tryk håndteres først, når fingeren er løftet
+function down(e){
   if (e.button!==0) return; const {s,L,i,head}=cellAt(e);
   if (head){ if(L.fold) setLane(L.tid,'open'); if(L.tid!==sel) pick(L.tid); return; }
-  if (tool==='sel'){ if(L&&L.tid!==sel&&scope==='track') pick(L.tid); grid.setPointerCapture(e.pointerId); drag={mode:'sel',from:s,fine:e.altKey}; setSel(s,s,e.altKey); return; }
+  if (tool==='sel'){ if(L&&L.tid!==sel&&scope==='track') pick(L.tid); capture(e.pointerId); drag={mode:'sel',from:s,fine:e.altKey}; setSel(s,s,e.altKey); return; }
   const r=L?.rows[i]; if(!r) return; const tid=L.tid;
-  grid.setPointerCapture(e.pointerId); remember();
+  capture(e.pointerId); remember();
   const list=pat()[tid], hit=noteAt(tid,r.p,s);
   if (tool==='vel'){ if(hit){ hit.v=(hit.v+1)%3; preview(tid,hit.p,hit.v,hit.i); changed(); } return; }
   const pen = tid==='samples' ? undefined : P.tracks[tid].inst;
@@ -736,8 +737,22 @@ grid.addEventListener('pointerdown',e=>{
   const made = ps.filter(p=>!noteAt(tid,p,s)).map(p=>({p,s,l:1,v:1,i:pen}));
   made.forEach(n=>{ list.push(n); preview(tid,n.p,1,pen); });
   drag={mode:'new',tid,notes:made,start:s,moved:true}; changed();
+}
+// Touch (telefon og tablet): at trække med fingeren flytter gitteret, som på en almindelig side.
+// Et kort tryk sætter eller fjerner en node. Hold fingeren stille et øjeblik, så tegner den i stedet,
+// og træk gør noden længere (eller maler trommeslag), ligesom med musen.
+let tp=null, touchEnd=0, touchTip=false;
+grid.addEventListener('pointerdown',e=>{
+  if (e.pointerType!=='touch') return down(e);
+  if (tp) return;   // en finger mere (fx knib for at zoome) gør ikke noget
+  const ev={button:0,clientX:e.clientX,clientY:e.clientY,pointerId:e.pointerId,altKey:false};
+  tp={ev,timer:setTimeout(()=>{ tp.long=true; navigator.vibrate?.(12); down(ev); },380)};
 });
+grid.addEventListener('touchmove',e=>{ if(tp?.long) e.preventDefault(); },{passive:false});   // tegner: siden må ikke rulle
+const touchMoved=e=>Math.hypot(e.clientX-tp.ev.clientX,e.clientY-tp.ev.clientY)>10;
+
 grid.addEventListener('pointermove',e=>{
+  if(tp&&!tp.long&&e.pointerId===tp.ev.pointerId&&touchMoved(e)){ clearTimeout(tp.timer); tp=null; return; }   // fingeren ruller
   if(!drag) return; const {s}=cellAt(e);
   if (drag.mode==='sel'){ setSel(drag.from,s,drag.fine||e.altKey); return; }
   const tid=drag.tid;
@@ -747,7 +762,12 @@ grid.addEventListener('pointermove',e=>{
   changed();
 });
 const endDrag=()=>{ if(!drag) return; if(drag.mode==='resize' && !drag.moved){ const l=pat()[drag.tid]; drag.notes.forEach(n=>l.splice(l.indexOf(n),1)); changed(); } drag=null; };
-grid.addEventListener('pointerup',endDrag); grid.addEventListener('pointercancel',()=>drag=null);
+grid.addEventListener('pointerup',e=>{
+  if (e.pointerType==='touch'){ if(!tp||e.pointerId!==tp.ev.pointerId) return; clearTimeout(tp.timer); touchEnd=performance.now();
+    if(!tp.long){ down(tp.ev); endDrag(); if(!touchTip){ touchTip=true; toast('Træk for at rulle. Hold fingeren nede og træk for at tegne lange noder'); } } else endDrag();
+    tp=null; return; }
+  endDrag(); });
+grid.addEventListener('pointercancel',e=>{ if(tp&&e.pointerId===tp.ev.pointerId){ clearTimeout(tp.timer); tp=null; touchEnd=performance.now(); } drag=null; });
 function changed(){ drawGrid(); persist(); }
 
 // ---------- controls ----------
