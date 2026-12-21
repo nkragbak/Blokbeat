@@ -253,7 +253,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
         <dt>Højreklik</dt><dd>Fjern en node</dd>
       </dl>
     </section></div></div></details></div></main>
-<p class="foot">Din sang gemmes i denne browser. Optagede lyde gemmes kun i projektfiler.</p>
+<p class="foot">Din sang og dine optagelser gemmes i denne browser. Gem en projektfil, hvis du vil have en sikker kopi eller flytte sangen til en anden computer.</p>
 <p class="foot">Blokbeat er en tidlig prototype af <a href="https://nkragbak.github.io/projekter.html">Niels Kragbak</a>. Alt kører i din browser, og intet bliver uploadet. Skrift: Rubik (SIL Open Font License, <a href="assets/OFL.txt">licens</a>). Akustiske lyde: FluidR3 GM af Frank Wen m.fl. (MIT, <a href="assets/samples/LICENSE.txt">licens</a>).</p>
 <div id="drop">Slip for at importere</div>
 <div id="toast" role="status"></div>
@@ -306,6 +306,8 @@ const buffers = new Map(); // sample id -> AudioBuffer
 let sel = 'drums', tool = 'draw', chordMode = false;
 
 // ---------- persistence + undo ----------
+const idbRun=(db,store,mode,fn)=>new Promise((res,rej)=>{ const o=indexedDB.open(db,1); o.onupgradeneeded=()=>o.result.createObjectStore(store); o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{ const d=o.result; try{ const t=d.transaction(store,mode), r=fn(t.objectStore(store)); t.oncomplete=()=>{ res(r?.result); d.close(); }; t.onerror=t.onabort=()=>{ rej(t.error); d.close(); }; }catch(e){ rej(e); d.close(); } }; });
 const strip = () => JSON.stringify(P);
 const past = [], future = [];
 function remember(){ past.push(strip()); if(past.length>100) past.shift(); future.length=0; }
@@ -314,7 +316,53 @@ $('undo').onclick = ()=>{ if(!past.length) return; future.push(strip()); restore
 $('redo').onclick = ()=>{ if(!future.length) return; past.push(strip()); restore(future.pop()); };
 let saveT;
 function persist(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{localStorage.setItem('loopbox.v1',strip())}catch(e){} },300); }
-function load(){ try{ const s=localStorage.getItem('loopbox.v1'); if(s){ const o=JSON.parse(s); if(o&&o.v===1&&o.patterns) { P=o; P.samples=[]; Object.values(P.patterns).forEach(pt=>pt.samples=[]); upgrade(); } } }catch(e){} }
+// Sange udefra (sangkode, projektfil) og fra browserens lager bygges op på ny, felt for felt. Kun kendte felter
+// med gyldige værdier kommer med, så en sang hverken kan indeholde kode eller få appen til at gå i stå.
+const known=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+function cleanSong(o){
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{}, arr=x=>Array.isArray(x)?x:[];
+  const num=(x,lo,hi,def)=>typeof x==='number'&&Number.isFinite(x)?Math.max(lo,Math.min(hi,x)):def, int=(x,lo,hi,def)=>Math.floor(num(x,lo,hi,def));
+  const text=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+  const src=obj(o?.patterns), ids=[...LETTERS].filter(id=>known(src,id)&&src[id]&&typeof src[id]==='object');
+  if(o?.v!==1||!ids.length) throw new Error('bad project');
+  const samples=[]; for(const x of arr(o.samples)) if(typeof x?.id==='string'&&/^[\w-]{1,40}$/.test(x.id)&&!samples.some(y=>y.id===x.id)) samples.push({id:x.id,name:text(x.name,40)||'Sample'});
+  const isSample=id=>samples.some(x=>x.id===id);
+  const inst=(t,i)=>typeof i==='string'&&(t.insts.some(x=>x[0]===i)||(PITCHED.includes(t.id)&&i.startsWith('sample:')&&isSample(i.slice(7))))?i:undefined;
+  const tracks={}, patterns={}, pbars={}, pnames={};
+  for(const t of TRACKS){ const d=trackDefaults(t), x=obj(obj(o.tracks)[t.id]);
+    tracks[t.id]={inst:inst(t,x.inst)??d.inst,vol:num(x.vol,0,1.2,d.vol),pan:num(x.pan,-1,1,d.pan),rev:num(x.rev,0,1,d.rev),dly:num(x.dly,0,.8,d.dly),mute:x.mute===true,solo:x.solo===true}; }
+  for(const id of ids){
+    patterns[id]=blankPattern();
+    for(const t of TRACKS) for(const n of arr(src[id][t.id])){
+      const own=t.id==='samples', top=t.id==='drums'?DRUMS.length-1:127;
+      if(!n||(own?!isSample(n.p):!(Number.isInteger(n.p)&&n.p>=0&&n.p<=top))||!(n.s>=0&&n.s<512)) continue;
+      const m={p:n.p,s:int(n.s,0,511,0),l:int(n.l,1,512,1),v:int(n.v,0,2,1)}, i=own?undefined:inst(t,n.i); if(i) m.i=i; patterns[id][t.id].push(m); }
+    const b=obj(o.pbars)[id], nm=text(obj(o.pnames)[id],16); if(typeof b==='number') pbars[id]=int(b,1,32,2); if(nm) pnames[id]=nm; }
+  const out={v:1,bpm:num(o.bpm,50,200,100),swing:num(o.swing,0,60,0),root:int(o.root,0,11,0),scale:typeof o.scale==='string'&&known(SCALES,o.scale)?o.scale:'minor',bars:int(o.bars,1,32,2),
+    cur:ids.includes(o.cur)?o.cur:ids[0],mode:o.mode==='song'?'song':'pattern',song:arr(o.song).filter(id=>ids.includes(id)).slice(0,1000),tracks,patterns,samples,pbars,pnames};
+  if(typeof o.name==='string') out.name=o.name.slice(0,60);
+  return out;
+}
+// Optagede og importerede lyde gemmes i IndexedDB (localStorage er for lille). Sangen selv husker kun id og navn.
+const lyde=(mode,fn)=>idbRun('blokbeat.lyde','lyde',mode,fn), DAY=864e5;
+function setBuffer(id,b){ buffers.set(id,b); const ch=Array.from({length:b.numberOfChannels},(_,k)=>b.getChannelData(k).slice());
+  lyde('readwrite',st=>st.put({sr:b.sampleRate,ch,at:Date.now()},id)).catch(()=>toast('Lyden kunne ikke gemmes i browseren. Gem en projektfil for at beholde den')); }
+const hasSample=id=>P.samples.some(s=>s.id===id);
+async function load(){
+  let raw=null; try{ raw=localStorage.getItem('loopbox.v1'); }catch(e){}
+  if(!raw) return;
+  try{ P=cleanSong(JSON.parse(raw)); }
+  catch(e){ try{ localStorage.setItem('loopbox.v1.defekt',raw); }catch(e2){} toast('Den gemte sang var beskadiget og kunne ikke åbnes'); return; }   // behold en kopi, så intet overskrives
+  const late=new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),4000)); late.catch(()=>{});
+  try{
+    const want=P.samples.map(x=>x.id), got=want.length?await Promise.race([Promise.all(want.map(id=>lyde('readonly',st=>st.get(id)))),late]):[];
+    got.forEach((x,k)=>{ if(!x) return; const b=new AudioBuffer({numberOfChannels:x.ch.length,length:x.ch[0].length,sampleRate:x.sr}); x.ch.forEach((d,c)=>b.copyToChannel(d,c)); buffers.set(want[k],b); });
+    const lost=P.samples.filter(x=>!buffers.has(x.id)).length;   // fx lyde fra før de blev gemt i browseren
+    if(lost){ P=cleanSong({...P,samples:P.samples.filter(x=>buffers.has(x.id))}); toast(lost===1?'Én optagelse findes ikke længere i browseren':`${lost} optagelser findes ikke længere i browseren`); }
+    // ryd op i lyde, som sangen ikke har brugt i over et døgn (så Fortryd og andre faner ikke mister noget)
+    lyde('readwrite',st=>{ const q=st.openCursor(); q.onsuccess=()=>{ const c=q.result; if(!c) return; if(!hasSample(c.key)&&Date.now()-c.value.at>DAY) c.delete(); c.continue(); }; }).catch(()=>{});
+  }catch(e){ if(P.samples.some(x=>!buffers.has(x.id))) toast('Dine optagelser kunne ikke hentes lige nu. Prøv at genindlæse siden'); }   // noderne beholdes
+}
 
 // ---------- rows ----------
 function rowsFor(tid){
@@ -549,7 +597,7 @@ const preview = (tid,p,v,i) => { ensureAudio(); note(live,tid,p,ctx.currentTime+
 const SHAPES='●▲■◆▼✚';
 const variants = tid => { const t=TRACKS.find(t=>t.id===tid); return t.insts.map(x=>x[0]).concat(PITCHED.includes(tid)?P.samples.map(s=>'sample:'+s.id):[]); };
 const instName = (tid,i) => i?.startsWith('sample:') ? (P.samples.find(s=>'sample:'+s.id===i)?.name||'Sample') : (TRACKS.find(t=>t.id===tid).insts.find(x=>x[0]===i)||[0,i])[1];
-function fillInst(){ for(const pt of Object.values(P.patterns)) for(const t of TRACKS){ if(t.id==='samples') continue; for(const n of pt[t.id]){ if(n.i?.startsWith('sample:')&&!buffers.has(n.i.slice(7))) n.i=t.insts[0][0]; n.i ??= P.tracks[t.id].inst; } } }
+function fillInst(){ for(const pt of Object.values(P.patterns)) for(const t of TRACKS){ if(t.id==='samples') continue; for(const n of pt[t.id]){ if(n.i?.startsWith('sample:')&&!hasSample(n.i.slice(7))) n.i=t.insts[0][0]; n.i ??= P.tracks[t.id].inst; } } }
 function mark(g,k,cx,cy,r){ g.beginPath(); const sh=k%6;
   if(sh===0) g.arc(cx,cy,r,0,7); else if(sh===1){ g.moveTo(cx,cy-r); g.lineTo(cx+r,cy+r*.8); g.lineTo(cx-r,cy+r*.8); g.closePath(); }
   else if(sh===2) g.rect(cx-r*.85,cy-r*.85,r*1.7,r*1.7);
@@ -613,8 +661,14 @@ let pausedAt=null;
 function transport(){ const on=playing||pausedAt!==null; $('play').classList.toggle('on',on); $('play').textContent=on?'Stop':'Afspil';
   $('pause').disabled=!on; $('pause').classList.toggle('paused',pausedAt!==null); $('pause').textContent=pausedAt!==null?'Fortsæt':'Pause'; }
 function start(at,from=0){ ensureAudio(); mixBus(live); playing=true; pausedAt=null; pos=from; queue=[]; nextT=at ?? ctx.currentTime+.06; clearInterval(timer); timer=setInterval(tick,25); tick(); transport(); }
-function stop(){ playing=false; pausedAt=null; clearInterval(timer); queue=[]; nowIdx=-1; transport(); drawGrid(); renderSong(); }
-function pause(){ if(!playing) return; const at=queue.length?queue[0].q:pos; playing=false; clearInterval(timer); queue=[]; pausedAt=at;
+// Stop og Pause skal også stoppe toner, der er i gang: hvert spor får en ny indgang, og den gamle tones hurtigt ud.
+// Rumklang og ekko klinger naturligt af.
+function cutNotes(){ if(!live) return; const now=ctx.currentTime;
+  for(const t of TRACKS){ const n=live.tr[t.id], old=n.in, g=ctx.createGain(); old.gain.cancelScheduledValues(now); old.gain.setValueAtTime(old.gain.value,now); old.gain.linearRampToValueAtTime(0,now+.03);
+    g.connect(n.pan); n.in=g; setTimeout(()=>old.disconnect(),150); }
+  mixBus(live); }
+function stop(){ cutNotes(); playing=false; pausedAt=null; clearInterval(timer); queue=[]; nowIdx=-1; transport(); drawGrid(); renderSong(); }
+function pause(){ if(!playing) return; const at=queue.length?queue[0].q:pos; cutNotes(); playing=false; clearInterval(timer); queue=[]; pausedAt=at;
   const {pid,s}=seqAt(sequence(),at); if(pid&&pid!==P.cur){ P.cur=pid; renderPats(); layout(); } playStep=s; transport(); drawGrid(); }
 const resume=()=>start(undefined,pausedAt);
 $('play').onclick = ()=> playing||pausedAt!==null?stop():start();
@@ -984,7 +1038,7 @@ function renderAll(){
   $('songName').value=P.name||'';
   $('bpm').value=P.bpm; $('swing').value=P.swing; $('root').value=P.root; $('scale').value=P.scale; $('mode').value=P.mode;
   if(!P.patterns[P.cur]) P.cur=Object.keys(P.patterns)[0];
-  for(const t of TRACKS){ const i=P.tracks[t.id].inst; if(i.startsWith('sample:')&&!buffers.has(i.slice(7))) P.tracks[t.id].inst=t.insts[0][0]; }
+  for(const t of TRACKS){ const i=P.tracks[t.id].inst; if(i.startsWith('sample:')&&!hasSample(i.slice(7))) P.tracks[t.id].inst=t.insts[0][0]; }
   fillInst(); samplesReady();
   renderTabs(); renderPats(); renderMix(); renderSamples(); layout();
 }
@@ -1011,16 +1065,16 @@ document.addEventListener('keydown',e=>{
 
 // ---------- samples ----------
 let sampleN=1;
-function addSample(buf,name){ const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); buffers.set(id,buf); P.samples.push({id,name:name||('Sample '+sampleN++)}); renderSamples(); renderTabs(); if(sel==='samples') layout(); return id; }
+function addSample(buf,name){ const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); setBuffer(id,buf); P.samples.push({id,name:name||('Sample '+sampleN++)}); renderSamples(); renderTabs(); if(sel==='samples') layout(); return id; }
 function renderSamples(){
   $('samples').innerHTML = P.samples.map(s=>{ const b=buffers.get(s.id); return `<div class="samp" data-id="${s.id}"><input type="text" value="${esc(s.name)}" aria-label="Lydens navn"><span class="note" style="margin:0">${b?b.duration.toFixed(1).replace('.',',')+' s':'mangler'}</span><canvas></canvas><div class="row" style="grid-column:1/-1"><button data-a="play">Afspil</button><button data-a="trim">Klip stilhed væk</button><button data-a="mel">Brug til melodi</button><button data-a="del">Slet</button></div></div>`; }).join('');
   $('samples').querySelectorAll('.samp').forEach(d=>{ const id=d.dataset.id, s=P.samples.find(x=>x.id===id), b=buffers.get(id);
     if (b) wave(d.querySelector('canvas'),b);
     d.querySelector('input').onchange=e=>{ remember(); s.name=e.target.value.slice(0,40)||s.name; renderTabs(); if(sel==='samples') layout(); persist(); };
     d.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{ const a=btn.dataset.a;
-      if(a==='play'){ ensureAudio(); const src=ctx.createBufferSource(); src.buffer=b; src.connect(ctx.destination); src.start(); }
-      if(a==='trim'&&b){ buffers.set(id,trim(b)); renderSamples(); }
-      if(a==='mel'){ remember(); P.tracks.melody.inst='sample:'+id; pick('melody'); toast(`Melodien spiller nu “${s.name}”, stemt ud fra C4`); }
+      if(a==='play'){ if(!b) return toast('Lyden mangler'); ensureAudio(); const src=ctx.createBufferSource(); src.buffer=b; src.connect(ctx.destination); src.start(); }
+      if(a==='trim'&&b){ setBuffer(id,trim(b)); renderSamples(); }
+      if(a==='mel'){ remember(); P.tracks.melody.inst='sample:'+id; pick('melody'); persist(); toast(`Melodien spiller nu “${s.name}”, stemt ud fra C4`); }
       if(a==='del'){ remember(); P.samples=P.samples.filter(x=>x.id!==id); for(const pt of Object.values(P.patterns)) pt.samples=pt.samples.filter(n=>n.p!==id); for(const t of TRACKS){ if(P.tracks[t.id].inst==='sample:'+id) P.tracks[t.id].inst=t.insts[0][0]; for(const pt of Object.values(P.patterns)) pt[t.id].forEach(n=>{ if(n.i==='sample:'+id) n.i=t.insts[0][0]; }); } renderAll(); persist(); }
     }); });
 }
@@ -1075,7 +1129,7 @@ function recStop(){
   remember();
   const id=addSample(b, r.overLoop?`Optagelse over ${P.cur}`:undefined);
   if (r.overLoop){ pat().samples.push({p:id,s:0,l:steps(),v:2}); pick('samples'); $('recInfo').textContent='Optagelsen ligger på sporet Egne lyde i starten af mønster '+P.cur+'. Tryk på Afspil for at høre den.'; }
-  else $('recInfo').textContent='Optagelsen er klar under Egne lyde. Gem en projektfil for at beholde den.';
+  else $('recInfo').textContent='Optagelsen er klar under Egne lyde og gemmes i denne browser.';
   persist();
 }
 $('recFree').onclick=()=>recStart(false);
@@ -1094,7 +1148,7 @@ async function importFile(f){
   try{
     const ab=await f.arrayBuffer();
     if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret`); return; }
-    if (ext==='json'){ remember(); const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
+    if (ext==='json'){ const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
     ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }
 }
@@ -1140,20 +1194,23 @@ function importMidi(ab){
 function b64(u8){ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
 function unb64(s){ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
 async function loadProject(o){
-  if(!o||o.v!==1||!o.patterns) throw new Error('bad project');
-  const sm=o.sampleData||{}; delete o.sampleData;
-  ensureAudio();
-  for(const s of (o.samples||[])) if(sm[s.id]) { try{ buffers.set(s.id, await ctx.decodeAudioData(unb64(sm[s.id]).buffer)); }catch(e){} }
-  o.samples=(o.samples||[]).filter(s=>buffers.has(s.id));
-  for(const t of TRACKS) for(const pt of Object.values(o.patterns)) pt[t.id]??=[];
-  P=o; renderAll(); persist();
+  let song=cleanSong(o); ensureAudio();
+  const sm=o.sampleData||{}, got=new Map();
+  for(const s of song.samples) if(typeof sm[s.id]==='string'){ try{ got.set(s.id, await ctx.decodeAudioData(unb64(sm[s.id]).buffer)); }catch(e){} }
+  song=cleanSong({...song,samples:song.samples.filter(s=>got.has(s.id)||buffers.has(s.id))});
+  if(playing||pausedAt!==null) stop();
+  const before=P, snap=strip();
+  try{ P=song; renderAll(); }catch(e){ P=before; renderAll(); throw e; }   // går noget galt, beholdes den sang, der var åben
+  past.push(snap); if(past.length>100) past.shift(); future.length=0;
+  for(const [id,b] of got) setBuffer(id,b);
+  renderAll(); persist();
 }
 $('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile(fileBase()+'.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
 $('copyCode').onclick=async()=>{ const o=JSON.parse(strip()); o.samples=[]; for(const pt of Object.values(o.patterns)) pt.samples=[]; for(const t of TRACKS) if(o.tracks[t.id].inst.startsWith('sample:')) o.tracks[t.id].inst=t.insts[0][0];
   const code='BLOKBEAT1:'+b64(new TextEncoder().encode(JSON.stringify(o)));
   try{ await navigator.clipboard.writeText(code); toast('Sangkoden er kopieret'); }catch(e){ $('code').hidden=false; $('code').value=code; $('code').select(); toast('Kopiér koden fra feltet'); } };
 $('pasteCode').onclick=async()=>{ const ta=$('code'); if(ta.hidden||!ta.value.trim()){ ta.hidden=false; ta.value=''; ta.focus(); return; }
-  try{ const s=ta.value.trim().replace(/^(BLOKBEAT1|LOOPBOX1):/,''); remember(); await loadProject(JSON.parse(new TextDecoder().decode(unb64(s)))); ta.hidden=true; toast('Sangen er indlæst'); }catch(e){ toast('Koden kunne ikke læses'); } };
+  try{ const s=ta.value.trim().replace(/^(BLOKBEAT1|LOOPBOX1):/,''); await loadProject(JSON.parse(new TextDecoder().decode(unb64(s)))); ta.hidden=true; toast('Sangen er indlæst'); }catch(e){ toast('Koden kunne ikke læses'); } };
 
 // ---------- export ----------
 function exportSeq(){ return $('what').value==='song' && P.song.length ? P.song.filter(id=>P.patterns[id]) : [P.cur,P.cur]; }
@@ -1246,8 +1303,7 @@ function zip(files){ const parts=[], cen=[]; let off=0; const le=(n,b)=>Array.fr
 // Gem i en mappe (fx Dokumenter/Blokbeat) med File System Access API, hvor browseren kan (Chrome, Edge).
 // Mappen huskes i IndexedDB. Ellers, eller hvis det mislykkes, bruges almindelig download.
 const canDir = 'showDirectoryPicker' in window && window.top===window;
-const idb = (mode,fn)=>new Promise((res,rej)=>{ const o=indexedDB.open('blokbeat.fs',1); o.onupgradeneeded=()=>o.result.createObjectStore('h'); o.onerror=()=>rej(o.error);
-  o.onsuccess=()=>{ const t=o.result.transaction('h',mode), r=fn(t.objectStore('h')); t.oncomplete=()=>{ res(r?.result); o.result.close(); }; t.onerror=()=>rej(t.error); }; });
+const idb = (mode,fn)=>idbRun('blokbeat.fs','h',mode,fn);
 let dirH = null, dirLoaded = false;
 async function getDir(){ if(!dirLoaded){ dirLoaded=true; try{ dirH=await idb('readonly',st=>st.get('dir'))||null; }catch(e){} } return dirH; }
 async function pickDir(){
@@ -1293,12 +1349,10 @@ if (/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)){ document.q
 if (innerWidth<900){ let seen=false; try{ seen=!!sessionStorage.getItem('blokbeat.small'); }catch(e){} if(!seen) $('small').showModal(); }
 $('small').addEventListener('close',()=>{ try{ sessionStorage.setItem('blokbeat.small','1'); }catch(e){} });
 $('editTools').addEventListener('toggle',()=>{ if (!$('editTools').open && tool!=='draw') $('tDraw').click(); });
-load();
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>JSON.parse(strip()));
-const boot=d=>{ if(d&&d.v===1&&d.patterns){ P=d; P.samples=P.samples.filter(s=>buffers.has(s.id)); } renderAll(); requestAnimationFrame(frame); };
-hot?.ready ? hot.ready(boot) : boot(null);
-if (stacked) setView('stack');
+const boot=d=>{ if(d){ try{ P=cleanSong(d); }catch(e){} } renderAll(); if(stacked) setView('stack'); requestAnimationFrame(frame); };
+load().catch(e=>console.error(e)).then(()=>hot?.ready ? hot.ready(boot) : boot(null));
 }
 </script>
 </body>
