@@ -37,9 +37,10 @@ Brugernes sange må ikke gå tabt. Bevar derfor:
 - localStorage-nøglen `loopbox.v1` og `blokbeat.view`.
 - Sangkoder med præfikset `BLOKBEAT1:`. Gamle koder med `LOOPBOX1:` skal
   stadig kunne indlæses.
+- Delte links med `#sang1=`. Ændres formatet, så brug et nyt præfiks, og
+  bliv ved med at kunne åbne de gamle.
 - Projektfiler og sange fra tidligere versioner. Fx bliver noder uden
   lydfelt (`i`) tildelt sporets lyd, når sangen indlæses.
-
 - Optagelser i browserens IndexedDB (`blokbeat.lyde`).
 
 Sange udefra og fra browserens lager skal altid gennem `cleanSong()`, som kun

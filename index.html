@@ -130,6 +130,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 .inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
 #more{margin-top:24px;border-top:1px solid var(--line)}
 #clear,#clearAll{background:transparent;border:1px solid var(--line)}
+.dlg{border:0;border-radius:16px;padding:22px;width:min(92vw,480px);background:var(--bg);color:var(--ink)}.dlg::backdrop{background:#000a}.dlg h2{margin-bottom:8px}.dlg p{margin:0 0 14px;color:var(--mute);overflow-wrap:anywhere}.dlg input{width:100%}.dlg .note{margin:8px 0 14px}
 #arrange{background:var(--panel);border-radius:16px;padding:10px 12px;margin:0 0 16px;display:grid;gap:8px}
 .arow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.alab{width:66px;flex:none;font-weight:650;font-size:14px}.aedit{margin-left:auto;display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
 #arrange button{min-height:38px;background:var(--bg)}#arrange button.on,#arrange .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -145,7 +146,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <header><div class="in">
   <h1><img src="assets/logo.svg" width="34" height="34" alt="">Blok<span>beat</span></h1>
   <button id="play" aria-label="Afspil eller stop (mellemrum)">Afspil</button><button id="pause" disabled title="Pause: stop og fortsæt fra samme sted (mellemrum fortsætter)">Pause</button>
-  <label>Tempo <input id="bpm" type="number" min="50" max="200" value="100"></label><button id="record" aria-controls="recording" aria-expanded="false">Optag</button></div></header>
+  <label>Tempo <input id="bpm" type="number" min="50" max="200" value="100"></label><button id="record" aria-controls="recording" aria-expanded="false">Optag</button><button id="share" title="Lav et link til sangen, som du kan sende til andre">Del sang</button></div></header>
 
 <main>
 <p class="tip"><b>Tryk på Afspil, og prøv dig frem.</b> Klik på et felt for at tilføje en lyd. Klik igen for at fjerne den.</p>
@@ -229,7 +230,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
         <button id="copyCode">Kopiér sangkode</button><button id="pasteCode">Indlæs sangkode</button>
       </div>
       <textarea id="code" hidden placeholder="Indsæt en sangkode her, og tryk på Indlæs sangkode igen"></textarea>
-      <p class="note">En sangkode er almindelig tekst, du kan indsætte i en chat eller mail. Den indeholder dine noder og indstillinger, men ikke optagede lyde. Brug projektfilen til at gemme dem.</p>
+      <p class="note">Vil du dele sangen, er det nemmest med Del sang øverst. En sangkode er almindelig tekst, du kan indsætte i en chat eller mail. Den indeholder dine noder og indstillinger, men ikke optagede lyde. Brug projektfilen til at gemme dem.</p>
     </section></div>
 </div></details>
 <details id="shortcuts"><summary>Genveje</summary>
@@ -259,6 +260,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <div id="drop">Slip for at importere</div>
 <div id="toast" role="status"></div>
 <dialog id="exporting" aria-labelledby="expT"><h2 id="expT">Eksporterer…</h2><p id="expWhat"></p><progress id="expBar" max="1" value="0"></progress><p id="expInfo" class="note">Gør klar…</p><div class="btns"><button id="expCancel">Annullér</button></div></dialog>
+<dialog id="sharing" class="dlg" aria-labelledby="shT"><h2 id="shT">Del sang</h2><p>Alle med linket kan åbne sangen i Blokbeat og lave deres egen udgave. Din egen sang ændres ikke.</p><input id="shUrl" type="text" readonly aria-label="Link til sangen"><p id="shInfo" class="note"></p><div class="btns"><button id="shCopy" class="prim">Kopiér link</button><button id="shSend" hidden>Send …</button><button id="shClose">Luk</button></div></dialog>
+<dialog id="shared" class="dlg" aria-labelledby="sdT"><h2 id="sdT">Åbn den delte sang?</h2><p id="sdText"></p><div class="btns"><button id="sdOpen" class="prim">Åbn sangen</button><button id="sdSave">Gem min sang, og åbn</button><button id="sdKeep" autofocus>Behold min sang</button></div></dialog>
 <dialog id="small" aria-labelledby="smallT"><h2 id="smallT">Blokbeat er bedst på en stor skærm</h2><p>Gitteret, mixeren og optagelsen har brug for plads. Åbn Blokbeat på en computer for at få den bedste oplevelse.</p><form method="dialog"><button class="prim">Fortsæt alligevel</button></form></dialog>
 
 <script>
@@ -312,9 +315,11 @@ const idbRun=(db,store,mode,fn)=>new Promise((res,rej)=>{ const o=indexedDB.open
 const strip = () => JSON.stringify(P);
 const past = [], future = [];
 function remember(){ past.push(strip()); if(past.length>100) past.shift(); future.length=0; }
-function restore(s){ const name=P.name; P = JSON.parse(s); P.name=name; renderAll(); persist(); }   // Fortryd ændrer ikke sangens navn
-$('undo').onclick = ()=>{ if(!past.length) return; future.push(strip()); restore(past.pop()); };
-$('redo').onclick = ()=>{ if(!future.length) return; past.push(strip()); restore(future.pop()); };
+// Fortryd ændrer ikke sangens navn, medmindre det er en indlæst sang, der fortrydes (loaded)
+const loaded=new Set();
+function restore(s,now){ const name=P.name; P = JSON.parse(s); if(loaded.has(s)) loaded.add(now); else P.name=name; renderAll(); persist(); }
+$('undo').onclick = ()=>{ if(!past.length) return; const now=strip(); future.push(now); restore(past.pop(),now); };
+$('redo').onclick = ()=>{ if(!future.length) return; const now=strip(); past.push(now); restore(future.pop(),now); };
 let saveT;
 function persist(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{localStorage.setItem('loopbox.v1',strip())}catch(e){} },300); }
 // Sange udefra (sangkode, projektfil) og fra browserens lager bygges op på ny, felt for felt. Kun kendte felter
@@ -1083,7 +1088,7 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let toastT; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2800); }
 
 document.addEventListener('keydown',e=>{
-  if (e.target.matches('input,select,textarea') || $('small').open) return;
+  if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   const mod=e.ctrlKey||e.metaKey, k=e.key.toLowerCase();
   if(e.code==='Space' && e.target.matches('button,summary')) return; if (e.code==='Space'){ e.preventDefault(); pausedAt!==null?resume():playing?stop():start(); }
   else if (mod && k==='z'){ e.preventDefault(); (e.shiftKey?$('redo'):$('undo')).click(); }
@@ -1231,19 +1236,64 @@ function importMidi(ab){
 function b64(u8){ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
 function unb64(s){ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
 async function loadProject(o){
-  let song=cleanSong(o); ensureAudio();
+  let song=cleanSong(o); if(o.sampleData) ensureAudio();
   const sm=o.sampleData||{}, got=new Map();
   for(const s of song.samples) if(typeof sm[s.id]==='string'){ try{ got.set(s.id, await ctx.decodeAudioData(unb64(sm[s.id]).buffer)); }catch(e){} }
   song=cleanSong({...song,samples:song.samples.filter(s=>got.has(s.id)||buffers.has(s.id))});
   if(playing||pausedAt!==null) stop();
   const before=P, snap=strip();
   try{ P=song; renderAll(); }catch(e){ P=before; renderAll(); throw e; }   // går noget galt, beholdes den sang, der var åben
-  past.push(snap); if(past.length>100) past.shift(); future.length=0;
+  past.push(snap); loaded.add(snap); if(past.length>100) past.shift(); future.length=0;
   for(const [id,b] of got) setBuffer(id,b);
   renderAll(); persist();
 }
 $('xProj').onclick=()=>{ const o=JSON.parse(strip()); o.sampleData={}; for(const s of P.samples){ const b=buffers.get(s.id); if(b) o.sampleData[s.id]=b64(new Uint8Array(wavBytes([b.getChannelData(0)],b.sampleRate))); } saveFile(fileBase()+'.json', new Blob([JSON.stringify(o)],{type:'application/json'})); };
-$('copyCode').onclick=async()=>{ const o=JSON.parse(strip()); o.samples=[]; for(const pt of Object.values(o.patterns)) pt.samples=[]; for(const t of TRACKS) if(o.tracks[t.id].inst.startsWith('sample:')) o.tracks[t.id].inst=t.insts[0][0];
+// Sangen uden optagede lyde (de fylder for meget til en kode eller et link)
+const shareSong=()=>cleanSong({...JSON.parse(strip()),samples:[]});
+// ---------- del via link ----------
+// Hele sangen ligger i linket efter #, som browseren aldrig sender til serveren. Noderne pakkes som rækker af tal
+// (tone, trin siden forrige node, længde, styrke, lyd) og komprimeres. Ændres formatet, så brug et nyt præfiks,
+// og bliv ved med at kunne læse #sang1=
+const LINK='#sang1=', MAXLINK=4e6;
+const pump=async(bytes,stream,max=Infinity)=>{ const r=new Blob([bytes]).stream().pipeThrough(stream).getReader(), out=[]; let n=0;
+  for(;;){ const {done,value}=await r.read(); if(done) break; n+=value.length; if(n>max){ r.cancel(); throw new Error('for stor'); } out.push(value); } return new Uint8Array(await new Blob(out).arrayBuffer()); };
+async function makeLink(){
+  const o=shareSong(), lyd=[]; delete o.samples;
+  for(const id in o.patterns){ const out={}; for(const t of TRACKS){ const ns=o.patterns[id][t.id]; if(!ns.length||t.id==='samples') continue; let last=0;
+      out[t.id]=[...ns].sort((a,b)=>a.s-b.s||a.p-b.p).flatMap(n=>{ const i=n.i||o.tracks[t.id].inst, d=n.s-last; last=n.s; let k=lyd.indexOf(i); if(k<0) k=lyd.push(i)-1; return [n.p,d,n.l,n.v,k]; }); } o.patterns[id]=out; }
+  o.lyd=lyd; const z=await pump(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream('deflate-raw'));
+  const home=/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin+location.pathname : 'https://nkragbak.github.io/Blokbeat/';
+  return home+LINK+b64(z).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function readLink(hash){
+  const o=JSON.parse(new TextDecoder().decode(await pump(unb64(hash.slice(LINK.length).replace(/-/g,'+').replace(/_/g,'/')),new DecompressionStream('deflate-raw'),MAXLINK)));
+  for(const id in o.patterns) for(const t in o.patterns[id]){ const a=o.patterns[id][t], ns=[]; let s=0; for(let k=0;k+4<a.length;k+=5){ s+=a[k+1]; ns.push({p:a[k],s,l:a[k+2],v:a[k+3],i:o.lyd[a[k+4]]}); } o.patterns[id][t]=ns; }
+  delete o.samples; return cleanSong(o);
+}
+$('share').onclick=async()=>{
+  if(!TRACKS.some(t=>Object.values(P.patterns).some(pt=>pt[t.id].length))) return toast('Sangen er tom. Lav noget musik først');
+  if(!window.CompressionStream) return toast('Din browser er for gammel til at lave links. Brug Kopiér sangkode under Åbn og gem');
+  try{ $('shUrl').value=await makeLink(); }catch(e){ console.error(e); return toast('Linket kunne ikke laves'); }
+  const n=$('shUrl').value.length, info=[]; if(P.samples.length) info.push('Dine optagelser følger ikke med. Send en projektfil, hvis de skal med.');
+  if(n>4000) info.push(`Linket er langt (${n} tegn), så nogle beskedtjenester kan forkorte det. Prøv det, eller send en projektfil.`);
+  $('shInfo').textContent=info.join(' '); $('shSend').hidden=!navigator.share; $('sharing').showModal(); $('shUrl').select(); };
+$('shCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('shUrl').value); $('sharing').close(); toast('Linket er kopieret. Indsæt det i en besked'); }catch(e){ $('shUrl').select(); $('shInfo').textContent='Linket kunne ikke kopieres automatisk. Det er markeret, så kopiér det med Ctrl C eller et langt tryk.'; } };
+$('shSend').onclick=()=>navigator.share({title:P.name||'Sang lavet i Blokbeat',url:$('shUrl').value}).then(()=>$('sharing').close(),()=>{});
+$('shClose').onclick=()=>$('sharing').close();
+// Åbner et delt link. Har man selv en sang, spørges der først, og linket fjernes fra adressen, så en genindlæsning ikke
+// overskriver det, man siden har lavet
+async function openLink(){
+  if(!location.hash.startsWith(LINK)) return; const hash=location.hash; history.replaceState(null,'',location.pathname+location.search);
+  if(!window.DecompressionStream) return toast('Din browser er for gammel til at åbne delte links');
+  let song; try{ song=await readLink(hash); }catch(e){ return toast('Linket er ikke helt, så sangen kunne ikke åbnes. Bed om at få det sendt igen'); }
+  const open=()=>loadProject(song).then(()=>toast(`${song.name?`“${song.name}”`:'Den delte sang'} er åbnet. Tryk på Afspil for at høre den`)).catch(e=>{ console.error(e); toast('Sangen kunne ikke åbnes'); });
+  let own=true; try{ own=!!localStorage.getItem('loopbox.v1')||past.length>0; }catch(e){} if(!own) return open();
+  $('sdText').textContent=`${song.name?`“${song.name}”`:'Sangen'} erstatter den sang, du arbejder på nu. Gem din egen først, hvis du vil beholde den.`;
+  $('sdOpen').onclick=()=>{ $('shared').close(); open(); }; $('sdSave').onclick=()=>{ $('shared').close(); $('xProj').onclick(); open(); }; $('sdKeep').onclick=()=>$('shared').close();
+  if(!$('shared').open) $('shared').showModal();
+}
+addEventListener('hashchange',openLink);
+$('copyCode').onclick=async()=>{ const o=shareSong();
   const code='BLOKBEAT1:'+b64(new TextEncoder().encode(JSON.stringify(o)));
   try{ await navigator.clipboard.writeText(code); toast('Sangkoden er kopieret'); }catch(e){ $('code').hidden=false; $('code').value=code; $('code').select(); toast('Kopiér koden fra feltet'); } };
 $('pasteCode').onclick=async()=>{ const ta=$('code'); if(ta.hidden||!ta.value.trim()){ ta.hidden=false; ta.value=''; ta.focus(); return; }
@@ -1397,7 +1447,7 @@ $('editTools').addEventListener('toggle',()=>{ if (!$('editTools').open && tool!
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>JSON.parse(strip()));
 const boot=d=>{ if(d){ try{ P=cleanSong(d); }catch(e){} } renderAll(); if(stacked) setView('stack'); requestAnimationFrame(frame); };
-load().catch(e=>console.error(e)).then(()=>hot?.ready ? hot.ready(boot) : boot(null));
+load().catch(e=>console.error(e)).then(()=>hot?.ready ? hot.ready(boot) : boot(null)).then(openLink);
 }
 </script>
 </body>
