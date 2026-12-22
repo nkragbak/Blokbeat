@@ -12,6 +12,7 @@ Blokbeat er en tidlig prototype af [Niels Kragbak](https://nkragbak.github.io/pr
 - De elektroniske lyde laves med Web Audio i browseren. De akustiske instrumenter bruger samples i `assets/samples/` ([MIT](assets/samples/LICENSE.txt)).
 - `assets/` indeholder logoet og skrifttypen Rubik ([SIL Open Font License](assets/OFL.txt)).
 - MP3-eksport henter [lamejs](https://github.com/zhuker/lamejs) fra jsDelivr, første gang den bruges.
+- **Del sang** lægger hele sangen (uden optagelser) i linket efter `#`, så intet bliver sendt til en server.
 - Sange gemmes i browserens localStorage. Optagede lyde gemmes i browserens IndexedDB og følger med i projektfiler.
 
 ## Udgivelse
