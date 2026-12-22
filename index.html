@@ -238,7 +238,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
       <p class="sub">Tastatur og mus i Blokbeat.</p>
       <dl class="keys">
         <dt><kbd>Mellemrum</kbd></dt><dd>Afspil eller stop</dd>
-        <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Vælg spor</dd>
+        <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Vælg spor</dd>
         <dt><kbd>Shift 1</kbd>–<kbd>6</kbd></dt><dd>Mute eller unmute et spor</dd>
         <dt><kbd>Alt 1</kbd>–<kbd>6</kbd></dt><dd>Solo et spor</dd>
         <dt><kbd>T</kbd> <kbd>S</kbd> <kbd>M</kbd></dt><dd>Værktøj: Tegn, Styrke, Markér</dd>
@@ -511,7 +511,7 @@ function loadSet(name){
   if(!S.drums) for(let p=S.lo;p<=S.hi;p+=3) keys.push(p);
   decCtx ??= new OfflineAudioContext(1,1,44100);
   s={ready:false,map:new Map()}; sampSets.set(name,s);
-  s.p=Promise.all(keys.map(async k=>{ const r=await fetch(`assets/samples/${dir}/${k}.mp3`); if(!r.ok) throw new Error(r.status);
+  s.p=Promise.all(keys.map(async k=>{ const r=await fetch(`assets/samples/${dir}/${k}.mp3`,{signal:AbortSignal.timeout?.(30000)}); if(!r.ok) throw new Error(r.status);
       const buf=await decCtx.decodeAudioData(await r.arrayBuffer()), d=buf.getChannelData(0);
       let on=0; while(on<d.length&&on<4000&&Math.abs(d[on])<1e-3) on++;   // spring evt. stilhed fra MP3-kodningen over
       s.map.set(k,{buf,off:Math.max(0,on-16)/buf.sampleRate}); }))
@@ -622,18 +622,25 @@ function scheduleStep(bus,pid,s,t){
 }
 // Guitarakkorder (Akustisk guitar og Nylonguitar på akkordsporene) spilles som et slag over strengene.
 // Akkorden lægges på et guitargreb i stemningen E-A-D-G-H-E, med akkordens dybeste tone som bas og
-// bånd 0–4 (åbne greb). På slaget slås der ned fra den dybeste streng. Mellem slagene slås der op,
+// fire bånds rækkevidde. På slaget slås der ned fra den dybeste streng. Mellem slagene slås der op,
 // svagere og kun på de høje strenge. Sangen gemmes uændret; MIDI-eksport har noderne, som de er tegnet.
 const STRUM=['aguitar','nylon'], TUNING=[40,45,50,55,59,64];
+function gripAt(pcs,root,capo,first){   // greb med bånd capo–capo+4, hvor streng nr. first spiller basen
+  const at=(k,ok)=>{ for(let f=0;f<=4;f++) if(ok((TUNING[k]+capo+f)%12)) return TUNING[k]+capo+f; }, bas=at(first,pc=>pc===root); if(bas===undefined) return null;
+  const grip=[bas], on=[first]; for(let k=first+1;k<6;k++){ const q=at(k,pc=>pcs.has(pc)); if(q!==undefined){ grip.push(q); on.push(k); } }
+  // mangler en tone (fx septimen), så giv den en streng, der spiller en fordoblet tone, eller ellers kvinten, som guitarister gør
+  const fifth=(root+7)%12, count=pc=>grip.filter(q=>q%12===pc).length;
+  for(const pc of pcs) if(!count(pc)) search: for(const ok of [x=>count(x)>1, x=>x===fifth&&pcs.size>3]) for(let j=grip.length-1;j>0;j--) if(ok(grip[j]%12)){ const q=at(on[j],x=>x===pc); if(q!==undefined){ grip[j]=q; break search; } }
+  return {grip,miss:[...pcs].filter(pc=>!count(pc)&&!(pc===fifth&&pcs.size>3)).length};
+}
+// Vælger det greb, der ligger tættest på det, der er tegnet: åbne greb til almindelige akkorder, greb længere oppe ad halsen til høje
+const gripCache=new Map();
 function gripFor(ps){
-  const pcs=new Set(ps.map(p=>p%12)), root=Math.min(...ps)%12, grip=[];
-  let first=-1; for(let k=0;k<3&&first<0;k++) for(let f=0;f<=4;f++) if((TUNING[k]+f)%12===root){ first=k; break; }
-  if(first<0) return null;
-  for(let k=first;k<6;k++) for(let f=0;f<=4;f++){ const q=TUNING[k]+f; if(pcs.has(q%12)&&(k>first||q%12===root)){ grip.push(q); break; } }
-  // mangler en tone i akkorden (fx septimen), så flyt en fordoblet tone på de høje strenge over på den
-  for(const pc of pcs) if(!grip.some(q=>q%12===pc)) for(let j=grip.length-1;j>0;j--){
-    if(grip.filter(q=>q%12===grip[j]%12).length<2) continue; const k=first+j, f=[0,1,2,3,4].find(f=>(TUNING[k]+f)%12===pc); if(f!==undefined){ grip[j]=TUNING[k]+f; break; } }
-  return grip;
+  const key=[...ps].sort((a,b)=>a-b).join(); if(gripCache.has(key)) return gripCache.get(key);
+  const pcs=new Set(ps.map(p=>p%12)), root=Math.min(...ps)%12, mean=a=>a.reduce((x,y)=>x+y,0)/a.length, want=mean(ps)-8; let best=null;
+  for(let capo=0;capo<=10;capo++) for(let first=0;first<3;first++){ const g=gripAt(pcs,root,capo,first); if(!g||g.grip.length<4) continue;
+    const cost=Math.abs(mean(g.grip)-want)+(capo?4:0)+(capo?0:first*.01)+g.miss*20; if(!best||cost<best.cost) best={cost,grip:g.grip}; }
+  gripCache.set(key,best?.grip||null); return best?.grip||null;
 }
 function strum(bus,tid,inst,ns,all,s,t,sd){
   const grip=gripFor(ns.map(n=>n.p)); if(!grip) return false;
@@ -830,7 +837,16 @@ $('scale').innerHTML = Object.entries(SCALES).map(([k,v])=>`<option value="${k}"
 $('bpm').onchange = e=>{ remember(); P.bpm=Math.max(50,Math.min(200,+e.target.value||100)); e.target.value=P.bpm; if(live) mixBus(live); renderSong(); persist(); };
 $('swing').oninput = e=>{ P.swing=+e.target.value; persist(); };
 $('swing').onpointerdown = remember;
-$('root').onchange = e=>{ remember(); P.root=+e.target.value; snapToScale(); layout(); persist(); };
+// Ny toneart flytter hele sangen, så melodien er den samme. Hvert spor flyttes den korteste vej op eller ned; passer det ikke
+// i sporets toneområde, flyttes det en oktav, og i nødstilfælde kun de toner, der falder udenfor. I kromatisk skala
+// (fx en importeret MIDI-fil) er tonearten kun en markering, og så flyttes der ikke noget.
+function transpose(d){
+  for(const tid of PITCHED){ const t=TRACKS.find(t=>t.id===tid), pts=Object.values(P.patterns), all=pts.flatMap(pt=>pt[tid].map(n=>n.p)); if(!all.length) continue;
+    const lo=all.reduce((a,b)=>Math.min(a,b)), hi=all.reduce((a,b)=>Math.max(a,b)), k=[d,d>0?d-12:d+12].find(k=>lo+k>=t.lo&&hi+k<=t.hi)??d;
+    for(const pt of pts){ const seen=new Set(); pt[tid]=pt[tid].map(n=>{ let p=n.p+k; while(p>t.hi) p-=12; while(p<t.lo) p+=12; return {...n,p}; }).filter(n=>{ const q=n.p+'/'+n.s; if(seen.has(q)) return false; seen.add(q); return true; }); } }
+}
+$('root').onchange = e=>{ remember(); const r=+e.target.value; let d=((r-P.root)%12+12)%12; if(d>6) d-=12; P.root=r;
+  if(d&&P.scale!=='chrom'){ transpose(d); toast(`Sangen er flyttet til ${NAMES[r]}. Tryk på Fortryd for at gå tilbage`); } layout(); persist(); };
 $('scale').onchange = e=>{ remember(); P.scale=e.target.value; snapToScale(); layout(); persist(); };
 function setBars(v){ remember(); P.pbars[P.cur]=v; const n=steps(); for(const k in pat()) pat()[k]=pat()[k].filter(x=>x.s<n).map(x=>({...x,l:Math.min(x.l,n-x.s)}));
   $('bars').value=$('pbars').value=v; if(selR&&selR.b>n) selR=null; layout(); renderPats(); persist(); toast(`Mønster ${P.pnames[P.cur]||P.cur} har nu ${v} ${v===1?'takt':'takter'}`); }
@@ -1060,7 +1076,7 @@ document.addEventListener('keydown',e=>{
   else if (mod || e.altKey) return;
   else if (k==='v') setView(stacked?'single':'stack');
   else if (k==='t') setTool('draw'); else if (k==='s') setTool('vel'); else if (k==='m') setTool('sel');
-  else if (/^[1-5]$/.test(e.key)) pick(TRACKS[+e.key-1].id);
+  else if (/^[1-6]$/.test(e.key)) showLane(TRACKS[+e.key-1].id);
 });
 
 // ---------- samples ----------
@@ -1147,7 +1163,7 @@ async function importFile(f){
   const name=f.name.replace(/\.[^.]+$/,''), ext=(f.name.split('.').pop()||'').toLowerCase();
   try{
     const ab=await f.arrayBuffer();
-    if (ext==='mid'||ext==='midi'){ remember(); importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret`); return; }
+    if (ext==='mid'||ext==='midi'){ remember(); const cut=importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret.`+cut); return; }
     if (ext==='json'){ const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
     ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }
@@ -1179,15 +1195,15 @@ function importMidi(ab){
   const groups={}; for(const n of notes) if(n.ch!==9) (groups[n.tr+'/'+n.ch]??=[]).push(n);
   const gs=Object.values(groups).sort((a,b)=>a.reduce((x,n)=>x+n.p,0)/a.length-b.reduce((x,n)=>x+n.p,0)/b.length);
   const assign=new Map(); gs.forEach((g,i)=>assign.set(g, gs.length===1 ? (g[0].p<52?'bass':'melody') : i===0?'bass': i===gs.length-1?'melody':'keys'));
-  const maxS=Math.max(...notes.map(n=>toS(n.t1))), totalBars=Math.max(1,Math.ceil(maxS/16));
-  const bars=totalBars<=1?1:totalBars<=2?2:totalBars<=4?4:8, per=bars*16, nPat=Math.min(8,Math.ceil(totalBars*16/per));
+  const maxS=notes.reduce((a,n)=>Math.max(a,toS(n.t1)),1), totalBars=Math.max(1,Math.ceil(maxS/16));
+  const bars=totalBars<=1?1:totalBars<=2?2:totalBars<=4?4:totalBars<=64?8:totalBars<=128?16:32, per=bars*16, nPat=Math.min(8,Math.ceil(totalBars*16/per));
   P.bars=bars; P.scale='chrom'; P.root=0; if(tempo) P.bpm=Math.round(60e6/tempo);
   P.patterns={}; P.pbars={}; P.pnames={}; for(let i=0;i<nPat;i++) P.patterns[LETTERS[i]]=blankPattern();
   P.song=Object.keys(P.patterns); P.cur='A'; P.mode=nPat>1?'song':'pattern';
   const put=(tid,p,s,l,v)=>{ const pi=Math.floor(s/per); if(pi>=nPat) return; const ls=s%per; P.patterns[LETTERS[pi]][tid].push({p,s:ls,l:Math.max(1,Math.min(l,per-ls)),v}); };
   for(const n of notes) if(n.ch===9){ const k=DM[n.p]; if(k!==undefined) put('drums',k,toS(n.t0),1,vel(n.vel)); }
   for(const [g,tid] of assign){ const t=TRACKS.find(x=>x.id===tid); const seen=new Set(); for(const n of g){ let p=n.p; while(p<t.lo)p+=12; while(p>t.hi)p-=12; const s=toS(n.t0), k=p+'/'+s; if(seen.has(k)) continue; seen.add(k); put(tid,p,s,toS(n.t1)-s,vel(n.vel)); } }
-  renderAll(); persist();
+  renderAll(); persist(); return totalBars>nPat*bars ? ` De første ${nPat*bars} af ${totalBars} takter er med; der er ikke plads til flere` : '';
 }
 
 // ---------- project / code ----------
@@ -1214,6 +1230,14 @@ $('pasteCode').onclick=async()=>{ const ta=$('code'); if(ta.hidden||!ta.value.tr
 
 // ---------- export ----------
 function exportSeq(){ return $('what').value==='song' && P.song.length ? P.song.filter(id=>P.patterns[id]) : [P.cur,P.cur]; }
+// Før eksport: prøv igen, hvis samples ikke blev hentet, og spørg, før der eksporteres med de syntetiske reserver
+async function exportSamples(){
+  const seq=new Set(exportSeq()), use=new Map(); for(const pid of seq) for(const t of TRACKS) for(const n of P.patterns[pid][t.id]){ const i=n.i||P.tracks[t.id].inst; if(SAMPLED[i]) use.set(i,t.id); }
+  for(const i of use.keys()) if(sampSets.get(i)?.failed) sampSets.delete(i);
+  await Promise.all([...use.keys()].map(loadSet));
+  const bad=[...use].filter(([i])=>!sampSets.get(i).ready).map(([i,tid])=>instName(tid,i));
+  if(bad.length&&!confirm(`Lydene til ${bad.join(', ')} kunne ikke hentes. Tjek din internetforbindelse.\n\nVil du eksportere med de syntetiske lyde i stedet?`)) throw new Error('cancel');
+}
 async function render(only,prog){
   await samplesReady();   // akustiske instrumenter skal være hentet, før der eksporteres
   const seq=exportSeq(), sd=60/P.bpm/4, list=seq.flatMap(pid=>Array.from({length:stepsOf(pid)},(_,s)=>[pid,s])), total=list.length, dur=total*sd+2.5, sr=44100;
@@ -1244,7 +1268,7 @@ async function busy(btn,fn,what){
     $('expInfo').textContent=`${label} ${Math.round(f*100)} %`+(left!==null?` · ca. ${left<60?left+' sek.':Math.round(left/60)+' min.'} tilbage`:''); };
   prog.cancelled=()=>cancelled;
   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));   // lad vinduet blive vist, før arbejdet går i gang
-  try{ await fn(prog); }
+  try{ $('expInfo').textContent='Henter lyde…'; await exportSamples(); if(cancelled) throw new Error('cancel'); await fn(prog); }
   catch(e){ if(cancelled||e.message==='cancel') toast('Eksporten er annulleret'); else { console.error(e); toast('Eksporten mislykkedes: '+(e.message||e)); } }
   dlg.close(); expCancel=null; btn.disabled=false; btn.textContent=t;
 }

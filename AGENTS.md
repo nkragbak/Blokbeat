@@ -13,8 +13,10 @@ Derovre findes kun kortet på `projekter.html`, som linker hertil.
   byggetrin og ingen afhængigheder, der skal installeres.
 - `assets/` indeholder logo og skrifttype (Rubik, SIL Open Font License i
   `assets/OFL.txt`). Nye filer lægges også der.
-- Alle lyde laves med Web Audio i browseren. Brug ikke lydfiler, medmindre
-  Niels beder om det.
+- De elektroniske lyde laves med Web Audio i browseren. De akustiske
+  instrumenter bruger samples i `assets/samples/` (FluidR3 GM, MIT-licens),
+  som laves med `assets/samples/tools/render.py`. Tilføj ikke flere lydfiler,
+  medmindre Niels beder om det.
 - Den eneste eksterne afhængighed er lamejs til MP3, som hentes fra
   jsDelivr, første gang den bruges. Tilføj ikke flere uden at spørge.
 
@@ -25,7 +27,8 @@ Derovre findes kun kortet på `projekter.html`, som linker hertil.
 - Brugerfladen er på dansk med låneord, hvor de er mere naturlige
   (fx "Keyboard", "Drums", "Mute"). Undgå tunge fordanskninger.
 - Blokbeat er lavet til store skærme. Brug ikke tid på mobillayout. Små
-  skærme får en pop-up i stedet.
+  skærme får en pop-up i stedet. Touch skal dog virke i gitteret: træk
+  ruller, kort tryk sætter en node, og hold og træk tegner.
 
 ## 3. Bagudkompatibilitet
 
@@ -36,6 +39,12 @@ Brugernes sange må ikke gå tabt. Bevar derfor:
   stadig kunne indlæses.
 - Projektfiler og sange fra tidligere versioner. Fx bliver noder uden
   lydfelt (`i`) tildelt sporets lyd, når sangen indlæses.
+
+- Optagelser i browserens IndexedDB (`blokbeat.lyde`).
+
+Sange udefra og fra browserens lager skal altid gennem `cleanSong()`, som kun
+lader kendte felter med gyldige værdier komme med. Får sangen et nyt felt,
+skal det tilføjes der, ellers går det tabt ved indlæsning.
 
 Ændrer du sangens dataformat, skal gamle sange stadig kunne indlæses.
 
