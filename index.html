@@ -130,7 +130,15 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 .inside{padding:0 6px 18px}.inside .row{gap:16px}.inside h2{display:none}
 #more{margin-top:24px;border-top:1px solid var(--line)}
 #clear,#clearAll{background:transparent;border:1px solid var(--line)}
-@media(max-width:850px){.tabbar{flex-wrap:wrap-reverse;justify-content:flex-start}.tabs{max-width:100%}}
+#arrange{background:var(--panel);border-radius:16px;padding:10px 12px;margin:0 0 16px;display:grid;gap:8px}
+.arow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.alab{width:66px;flex:none;font-weight:650;font-size:14px}.aedit{margin-left:auto;display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
+#arrange button{min-height:38px;background:var(--bg)}#arrange button.on,#arrange .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#arrange select,#arrange input{min-height:38px}#patName{width:120px}#songLen{margin:0 0 0 6px}
+#song{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-height:136px;overflow:auto;padding:3px}
+#song .chip{height:38px;background:var(--bg);padding:0;gap:0}#song .go{flex:1;height:100%;display:flex;align-items:center;padding:0 0 0 12px;border-radius:10px;white-space:nowrap}
+#song .go:focus-visible{outline:3px solid var(--acc);outline-offset:-1px}#song .chip.cur{box-shadow:inset 0 0 0 2px var(--ink)}#song .chip.now{background:var(--acc)}
+#song .chip.drop-before{box-shadow:-3px 0 0 var(--ink)}#song .chip.drop-after{box-shadow:3px 0 0 var(--ink)}#arrange .chip button{background:transparent;padding:0 9px}
+@media(max-width:850px){main{display:flex;flex-direction:column}#arrange{order:1;margin:16px 0 0}#more{order:2}.aedit{margin-left:0}.tabbar{flex-wrap:wrap-reverse;justify-content:flex-start}.tabs{max-width:100%}}
 </style>
 </head>
 <body>
@@ -141,6 +149,12 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 
 <main>
 <p class="tip"><b>Tryk på Afspil, og prøv dig frem.</b> Klik på et felt for at tilføje en lyd. Klik igen for at fjerne den.</p>
+<section id="arrange" aria-label="Sangopbygning">
+  <div class="arow"><span class="alab">Mønstre</span><span id="pats" class="pats"></span><button id="newPat" title="Nyt, tomt mønster med samme længde som dette">+ Nyt</button><button id="addPat" title="Kopiér dette mønster til et nyt">+ Kopiér</button>
+    <span class="aedit"><label>Navn <input id="patName" type="text" maxlength="16" placeholder="fx Vers" spellcheck="false" autocomplete="off" title="Navnet på det valgte mønster, fx Intro, Vers eller Omkvæd"></label><label>Takter <select id="pbars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label><button id="delPat" title="Slet det valgte mønster og fjern det fra sangen">Slet mønster</button></span></div>
+  <div class="arow"><span class="alab">Sang</span><span id="song"></span><button id="songAdd"></button><span id="songLen" class="note"></span>
+    <span class="seg aedit" role="group" aria-label="Hvad skal Afspil spille?"><button id="mPat" title="Afspil gentager det valgte mønster">Gentag mønster</button><button id="mSong" title="Afspil spiller hele sangen fra start til slut">Afspil hele sangen</button></span></div>
+</section>
   <div class="tabbar"><span class="seg" role="group" aria-label="Visning"><button id="vSingle" aria-pressed="true" title="Vis ét spor ad gangen (V)">Ét spor</button><button id="vStack" aria-pressed="false" title="Vis alle spor under hinanden. Hvert spor kan foldes ind eller lukkes (V)">Multispor</button></span><div class="tabs" id="tabs" role="tablist"></div></div>
   <div id="gridwrap">
     <div id="lscroll"><div id="labels"><canvas id="lab"></canvas></div></div>
@@ -184,19 +198,6 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
     <span class="seg" role="group" aria-label="Markeringen gælder"><button id="scTrack" aria-pressed="true">Dette spor</button><button id="scAll" aria-pressed="false">Alle spor</button></span>
     <button id="sDup">Gentag <kbd>Ctrl D</kbd></button><button id="sCopy">Kopiér <kbd>Ctrl C</kbd></button><button id="sPaste">Indsæt <kbd>Ctrl V</kbd></button><button id="sDel">Slet <kbd>Delete</kbd></button><button id="sInst" title="Giv noderne i markeringen den valgte lyd">Skift lyd</button>
     <span class="note" id="selInfo" style="margin:0">Træk hen over gitteret for at markere et område.</span>
-  </div></div></details>
-<details id="patternsPanel"><summary>Mønstre og sang</summary>
-<div class="inside">
-  <select id="mode" aria-label="Afspilning"><option value="pattern">Gentag mønster</option><option value="song">Afspil sang</option></select>  <div class="tools">
-    <div class="pats"><span class="note" style="margin:0">Mønstre</span><span id="pats" class="pats"></span><button id="newPat" title="Nyt, tomt mønster med samme længde som dette">+ Nyt</button><button id="addPat" title="Kopiér dette mønster til et nyt">+ Kopiér</button></div>
-  </div>
-  <div class="tools">
-    <div class="pats"><label>Navn <input id="patName" type="text" maxlength="16" placeholder="fx Vers" spellcheck="false" autocomplete="off" style="width:150px" title="Navnet på det valgte mønster, fx Intro, Vers eller Omkvæd"></label><label>Takter <select id="pbars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label><button id="delPat" title="Slet det valgte mønster og fjern det fra sangen">Slet mønster</button></div>
-  </div>
-  <div class="tools">
-    <div class="pats"><span class="note" style="margin:0" title="Rækkefølgen af mønstre, som spilles, når du vælger Afspil sang">Sang</span><span id="song" class="pats"></span><span id="songAdd" class="pats"></span></div>
-  </div>
-  <p class="note"><span id="songLen"></span> Træk brikkerne i sangen for at flytte dem, eller træk et mønster herned. × fjerner, + tilføjer sidst.</p>
   </div></div></details>
 <details id="mixerPanel"><summary>Mixer</summary>
 <div class="inside">
@@ -851,7 +852,12 @@ $('scale').onchange = e=>{ remember(); P.scale=e.target.value; snapToScale(); la
 function setBars(v){ remember(); P.pbars[P.cur]=v; const n=steps(); for(const k in pat()) pat()[k]=pat()[k].filter(x=>x.s<n).map(x=>({...x,l:Math.min(x.l,n-x.s)}));
   $('bars').value=$('pbars').value=v; if(selR&&selR.b>n) selR=null; layout(); renderPats(); persist(); toast(`Mønster ${P.pnames[P.cur]||P.cur} har nu ${v} ${v===1?'takt':'takter'}`); }
 $('bars').onchange = e=>setBars(+e.target.value); $('pbars').onchange = e=>setBars(+e.target.value);
-$('mode').onchange = e=>{ P.mode=e.target.value; persist(); if(playing){ stop(); start(); } };
+function showMode(){ $('mPat').setAttribute('aria-pressed',P.mode!=='song'); $('mSong').setAttribute('aria-pressed',P.mode==='song'); }
+function setMode(m){ if(m===P.mode) return; const on=playing; if(on||pausedAt!==null) stop(); P.mode=m; showMode(); persist(); if(on) start();
+  if(m==='song'&&!P.song.length) toast('Sangen er tom. Træk et mønster ned i sangen, eller tryk på + efter den'); }
+$('mPat').onclick=()=>setMode('pattern'); $('mSong').onclick=()=>setMode('song');
+// Vælg et mønster at arbejde på. Spiller hele sangen, skiftes der til at gentage mønstret, ellers ville sangen straks vælge et andet
+function openPat(id){ const song=playing&&P.mode==='song'; P.cur=id; if(song){ setMode('pattern'); toast(`Gentager nu mønster ${P.pnames[id]||id}`); } }
 function setTool(t){ tool=t; for(const [k,id] of [['draw','tDraw'],['vel','tVel'],['sel','tSel']]) $(id).classList.toggle('on',k===t); $('selbar').hidden = t!=='sel'; grid.style.cursor = t==='sel'?'text':'crosshair';
   if(t!=='draw') $('editTools').open=true; if(t==='vel') toast('Klik på noder for at skifte mellem svag, normal og kraftig'); if(t==='sel'&&!selR) toast('Træk hen over gitteret for at markere et område'); drawGrid(); }
 $('vSingle').onclick=()=>setView('single'); $('vStack').onclick=()=>setView('stack');
@@ -986,7 +992,7 @@ $('copyKeys').onclick=()=>{ const n=Object.values(P.patterns).reduce((a,pt)=>a+p
   remember(); const i=P.tracks.keys2.inst; for(const pt of Object.values(P.patterns)) pt.keys2=pt.keys.map(x=>({...x,i})); changed();
   toast(`Akkorder 2 spiller nu de samme akkorder med ${instName('keys2',i)}. Tryk på Fortryd for at gå tilbage`); };
 $('instAll').onclick=()=>{ remember(); const i=P.tracks[sel].inst; for(const pt of Object.values(P.patterns)) pt[sel].forEach(n=>n.i=i); changed(); toast(`Alle noder i ${TRACKS.find(t=>t.id===sel).name} bruger nu ${instName(sel,i)}`); };
-$('addPat').onclick=()=>{ const id=freeId(); if(!id) return toast('Højst 8 mønstre'); remember(); P.patterns[id]=JSON.parse(JSON.stringify(pat())); P.pbars[id]=barsOf(P.cur); P.cur=id; renderAll(); persist(); };
+$('addPat').onclick=()=>{ const id=freeId(); if(!id) return toast('Højst 8 mønstre'); remember(); P.patterns[id]=JSON.parse(JSON.stringify(pat())); P.pbars[id]=barsOf(P.cur); openPat(id); renderAll(); persist(); };
 
 // Mute and solo: available on the track tabs, in the mixer and with Shift/Alt + 1–6
 const audible = tid => { const anySolo=TRACKS.some(t=>P.tracks[t.id].solo), s=P.tracks[tid]; return !s.mute && (!anySolo || s.solo); };
@@ -1008,22 +1014,39 @@ function pick(id){ sel=id; renderTabs(); layout(); selInfo(); }
 function renderPats(){
   const ids=pids();
   $('pats').innerHTML = ids.map(id=>`<button class="pat ${id===P.cur?'on':''}" data-p="${id}" draggable="true" title="Mønster ${id}${P.pnames[id]?' ('+esc(P.pnames[id])+')':''}, ${barsOf(id)} takter. Træk det ned i sangen for at indsætte det">${plabel(id)}</button>`).join('');
-  $('pats').querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ P.cur=b.dataset.p; renderPats(); layout(); persist(); };
+  $('pats').querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ openPat(b.dataset.p); renderPats(); layout(); persist(); };
     b.ondragstart=e=>{ e.dataTransfer.setData('text/plain','p:'+b.dataset.p); e.dataTransfer.effectAllowed='copy'; }; });
-  $('songAdd').innerHTML = ids.map(id=>`<button data-a="${id}" title="Tilføj ${P.pnames[id]?esc(P.pnames[id])+' ('+id+')':'mønster '+id} sidst i sangen">+ ${P.pnames[id]?esc(P.pnames[id]):id}</button>`).join('');
-  $('songAdd').querySelectorAll('button').forEach(b=>b.onclick=()=>{ remember(); P.song.push(b.dataset.a); renderSong(); persist(); });
+  const nm=P.pnames[P.cur]||P.cur; $('songAdd').textContent='+ '+nm; $('songAdd').title=`Tilføj mønster ${nm} sidst i sangen`;
   if(document.activeElement!==$('patName')) $('patName').value=P.pnames[P.cur]||'';
   $('bars').value=$('pbars').value=barsOf(P.cur);
   renderSong();
 }
 let nowIdx=-1;
 function renderSong(){
-  $('song').innerHTML = P.song.length ? P.song.map((id,i)=>`<span class="chip ${i===nowIdx&&playing?'now':''}" draggable="true" data-i="${i}" title="Træk for at flytte">${plabel(id)}<button data-r="${i}" aria-label="Fjern ${id} fra sangen">×</button></span>`).join('') : '<span class="note" style="margin:0">Tom – tilføj mønstre</span>';
-  $('song').querySelectorAll('button').forEach(b=>b.onclick=()=>{ remember(); P.song.splice(+b.dataset.r,1); renderSong(); persist(); });
-  $('song').querySelectorAll('.chip').forEach(c=>{ c.ondragstart=e=>{ e.dataTransfer.setData('text/plain','s:'+c.dataset.i); e.dataTransfer.effectAllowed='move'; c.classList.add('dragging'); }; c.ondragend=()=>c.classList.remove('dragging'); });
+  // hver blok er bredere, jo flere takter mønstret har
+  $('song').innerHTML = P.song.length ? P.song.map((id,i)=>`<span class="chip ${i===nowIdx&&playing?'now':''} ${id===P.cur?'cur':''}" draggable="true" data-i="${i}" style="min-width:${Math.min(260,48+barsOf(id)*12)}px"><span class="go" role="button" tabindex="0" title="${barsOf(id)} ${barsOf(id)===1?'takt':'takter'}. Klik for at redigere mønstret. Træk, eller brug ← og →, for at flytte">${plabel(id)}</span><button data-r="${i}" aria-label="Fjern ${id} fra sangen">×</button></span>`).join('') : '<span class="note" style="margin:0">Tom. Træk et mønster herned, eller tryk på +</span>';
+  $('song').querySelectorAll('button').forEach(b=>b.onclick=()=>removeBlock(+b.dataset.r));
+  $('song').querySelectorAll('.chip').forEach(c=>{ const i=+c.dataset.i, go=c.querySelector('.go');
+    c.ondragstart=e=>{ e.dataTransfer.setData('text/plain','s:'+i); e.dataTransfer.effectAllowed='move'; c.classList.add('dragging'); }; c.ondragend=()=>c.classList.remove('dragging');
+    go.onclick=()=>openBlock(i);
+    go.onkeydown=e=>{ const d={ArrowLeft:-1,ArrowRight:1}[e.key];
+      if(e.key==='Enter') openBlock(i); else if(e.key==='Delete'||e.key==='Backspace') removeBlock(i);
+      else if(d){ if(i+d>=0&&i+d<P.song.length) moveBlock(i,i+d); } else return;
+      e.preventDefault(); e.stopPropagation(); }; });
   const seq=P.song.filter(id=>P.patterns[id]), bars=seq.reduce((a,id)=>a+barsOf(id),0), sec=Math.round(bars*4*60/P.bpm);
-  $('songLen').textContent = seq.length ? `Sangen: ${bars} takter · ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')} ved ${P.bpm} BPM.` : '';
+  $('songLen').textContent = seq.length ? `${bars} takter · ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}` : '';
 }
+$('songAdd').onclick=()=>editSong(a=>a.push({id:P.cur}));
+// Ændrer sangens blokke. Spiller sangen (eller er den på pause), følger afspilningen med den blok, den er nået til
+const songOff=i=>P.song.slice(0,i).reduce((a,id)=>a+stepsOf(id),0);
+function editSong(fn){ remember(); const a=P.song.map(id=>({id})), on=P.mode==='song'&&(playing||pausedAt!==null)&&a.length, p=playing?pos:pausedAt, at=on?seqAt(P.song,p):null, cur=on&&a[at.i];
+  fn(a); P.song=a.map(x=>x.id);
+  if(on){ const k=a.indexOf(cur), q=k>=0?songOff(k)+at.s:songOff(at.i<a.length?at.i:0); if(playing) pos=q; else pausedAt=q; nowIdx=k; }
+  renderSong(); persist(); }
+function moveBlock(from,to){ editSong(a=>a.splice(to,0,a.splice(from,1)[0])); $('song').querySelectorAll('.go')[to]?.focus(); }
+function removeBlock(i){ editSong(a=>a.splice(i,1)); }
+// Klik på en blok: vis mønstret. Spiller sangen, hopper den derhen
+function openBlock(i){ P.cur=P.song[i]; if(playing&&P.mode==='song'){ cutNotes(); nowIdx=i; start(undefined,songOff(i)); } renderPats(); layout(); persist(); $('song').querySelectorAll('.go')[i]?.focus(); }
 // Træk og slip i sangen: flyt en brik, eller træk et mønster ind et bestemt sted
 function dropSpot(e){ const c=e.target.closest?.('#song .chip'); if(!c) return {i:P.song.length,c:null}; const r=c.getBoundingClientRect(), after=e.clientX>r.left+r.width/2; return {i:+c.dataset.i+(after?1:0),c,after}; }
 function clearDrop(){ $('song').classList.remove('drop-end'); $('song').querySelectorAll('.drop-before,.drop-after').forEach(c=>c.classList.remove('drop-before','drop-after')); }
@@ -1031,16 +1054,14 @@ for(const el of [$('song'),$('songAdd')]){
   el.addEventListener('dragover',e=>{ e.preventDefault(); clearDrop(); const d=dropSpot(e); if(d.c) d.c.classList.add(d.after?'drop-after':'drop-before'); else $('song').classList.add('drop-end'); });
   el.addEventListener('dragleave',e=>{ if(!el.contains(e.relatedTarget)) clearDrop(); });
   el.addEventListener('drop',e=>{ e.preventDefault(); clearDrop(); const v=e.dataTransfer.getData('text/plain'), {i}=dropSpot(e); if(!v) return;
-    remember();
-    if(v.startsWith('s:')){ const from=+v.slice(2); const [id]=P.song.splice(from,1); P.song.splice(i>from?i-1:i,0,id); }
-    else if(v.startsWith('p:') && P.patterns[v.slice(2)]) P.song.splice(i,0,v.slice(2));
-    renderSong(); persist(); });
+    if(v.startsWith('s:')) editSong(a=>{ const from=+v.slice(2), [x]=a.splice(from,1); a.splice(i>from?i-1:i,0,x); });
+    else if(v.startsWith('p:') && P.patterns[v.slice(2)]) editSong(a=>a.splice(i,0,{id:v.slice(2)})); });
 }
 // Navn på det valgte mønster (Fortryd husker navnet fra før man begyndte at skrive)
 let nameUndo=false; $('patName').onfocus=()=>{ nameUndo=false; };
 $('patName').oninput=e=>{ if(!nameUndo){ remember(); nameUndo=true; } const v=e.target.value.trim(); if(v) P.pnames[P.cur]=v; else delete P.pnames[P.cur]; renderPats(); persist(); };
 const freeId = () => LETTERS.split('').find(l=>!P.patterns[l]);
-$('newPat').onclick=()=>{ const id=freeId(); if(!id) return toast('Højst 8 mønstre'); remember(); P.patterns[id]=blankPattern(); P.pbars[id]=barsOf(P.cur); P.cur=id; renderAll(); persist(); toast(`Mønster ${id} er oprettet. Giv det et navn, fx Omkvæd`); $('patName').focus(); };
+$('newPat').onclick=()=>{ const id=freeId(); if(!id) return toast('Højst 8 mønstre'); remember(); P.patterns[id]=blankPattern(); P.pbars[id]=barsOf(P.cur); openPat(id); renderAll(); persist(); toast(`Mønster ${id} er oprettet. Giv det et navn, fx Omkvæd`); $('patName').focus(); };
 $('delPat').onclick=()=>{ const ids=pids(); if(ids.length<2) return toast('Der skal være mindst ét mønster'); const id=P.cur, nm=P.pnames[id]||id; remember();
   delete P.patterns[id]; delete P.pbars[id]; delete P.pnames[id]; P.song=P.song.filter(x=>x!==id); P.cur=ids.find(x=>x!==id); renderAll(); persist(); toast(`Mønster ${nm} er slettet. Tryk på Fortryd for at få det tilbage`); };
 function renderMix(){
@@ -1052,7 +1073,7 @@ function renderMix(){
 function renderAll(){
   upgrade();
   $('songName').value=P.name||'';
-  $('bpm').value=P.bpm; $('swing').value=P.swing; $('root').value=P.root; $('scale').value=P.scale; $('mode').value=P.mode;
+  $('bpm').value=P.bpm; $('swing').value=P.swing; $('root').value=P.root; $('scale').value=P.scale; showMode();
   if(!P.patterns[P.cur]) P.cur=Object.keys(P.patterns)[0];
   for(const t of TRACKS){ const i=P.tracks[t.id].inst; if(i.startsWith('sample:')&&!hasSample(i.slice(7))) P.tracks[t.id].inst=t.insts[0][0]; }
   fillInst(); samplesReady();
@@ -1118,7 +1139,7 @@ async function recStart(overLoop){
     const bar=60/P.bpm*4, t0=ctx.currentTime+.15;
     if ($('click').checked) for(let b=0;b<4;b++) click(t0+b*bar/4,b===0);
     rec.t0=t0+bar; rec.end=rec.t0+steps()*stepDur();
-    P.mode='pattern'; $('mode').value='pattern';
+    P.mode='pattern'; showMode();
     if ($('click').checked) clickUntil=rec.end;
     start(rec.t0);
     $('recInfo').textContent='Tæller for… derefter optages én gang gennem mønster '+P.cur+'.';
