@@ -53,6 +53,9 @@ skal det tilføjes der, ellers går det tabt ved indlæsning.
 
 - Åbn appen i en browser via en lokal server (`python3 -m http.server`).
   Mikrofonen virker kun via `localhost` eller `https`.
+- Kør `node test/run.js` (se README). Alle test skal bestå før en commit.
+  Tilføj en test, når du tilføjer en funktion eller retter en fejl, og ret
+  aldrig filerne i `test/data/`: de er sange fra tidligere versioner.
 - Der må ikke være fejl i konsollen.
 - Afprøv det, du har ændret, og tjek, at afspilning, Fortryd og eksport
   (WAV, MIDI) stadig virker, hvis din ændring kan påvirke dem.
