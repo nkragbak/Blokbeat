@@ -152,7 +152,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <p class="tip"><b>Tryk på Afspil, og prøv dig frem.</b> Klik på et felt for at tilføje en lyd. Klik igen for at fjerne den.</p>
 <section id="arrange" aria-label="Sangopbygning">
   <div class="arow"><span class="alab">Mønstre</span><span id="pats" class="pats"></span><button id="newPat" title="Nyt, tomt mønster med samme længde som dette">+ Nyt</button><button id="addPat" title="Kopiér dette mønster til et nyt">+ Kopiér</button>
-    <span class="aedit"><label>Navn <input id="patName" type="text" maxlength="16" placeholder="fx Vers" spellcheck="false" autocomplete="off" title="Navnet på det valgte mønster, fx Intro, Vers eller Omkvæd"></label><label>Takter <select id="pbars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label><button id="delPat" title="Slet det valgte mønster og fjern det fra sangen">Slet mønster</button></span></div>
+    <span class="aedit"><label>Navn <input id="patName" type="text" maxlength="16" placeholder="fx Vers" spellcheck="false" autocomplete="off" title="Navnet på det valgte mønster, fx Intro, Vers eller Omkvæd"></label><label>Takter <select id="pbars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select></label><button id="redoPat" title="Lav en ny, tilfældig udgave af kun det valgte mønster. Toneart, tempo og lyde beholdes, og resten af sangen ændres ikke" hidden>Lav delen om</button><button id="delPat" title="Slet det valgte mønster og fjern det fra sangen">Slet mønster</button></span></div>
   <div class="arow"><span class="alab">Sang</span><span id="song"></span><button id="songAdd"></button><span id="songLen" class="note"></span>
     <span class="seg aedit" role="group" aria-label="Hvad skal Afspil spille?"><button id="mPat" title="Afspil gentager det valgte mønster">Gentag mønster</button><button id="mSong" title="Afspil spiller hele sangen fra start til slut">Afspil hele sangen</button></span></div>
 </section>
@@ -262,7 +262,7 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;list-style:no
 <dialog id="exporting" aria-labelledby="expT"><h2 id="expT">Eksporterer…</h2><p id="expWhat"></p><progress id="expBar" max="1" value="0"></progress><p id="expInfo" class="note">Gør klar…</p><div class="btns"><button id="expCancel">Annullér</button></div></dialog>
 <dialog id="sharing" class="dlg" aria-labelledby="shT"><h2 id="shT">Del sang</h2><p>Alle med linket kan åbne sangen i Blokbeat og lave deres egen udgave. Din egen sang ændres ikke.</p><input id="shUrl" type="text" readonly aria-label="Link til sangen"><p id="shInfo" class="note"></p><div class="btns"><button id="shCopy" class="prim">Kopiér link</button><button id="shSend" hidden>Send …</button><button id="shClose">Luk</button></div></dialog>
 <dialog id="shared" class="dlg" aria-labelledby="sdT"><h2 id="sdT">Åbn den delte sang?</h2><p id="sdText"></p><div class="btns"><button id="sdOpen" class="prim">Åbn sangen</button><button id="sdSave">Gem min sang, og åbn</button><button id="sdKeep" autofocus>Behold min sang</button></div></dialog>
-<dialog id="random" class="dlg" aria-labelledby="rndT"><h2 id="rndT">Tilfældig sang</h2><p>Vælg en genre, så laver Blokbeat en hel sang med intro, vers og omkvæd. Den erstatter din nuværende sang, men Fortryd giver den tilbage.</p><div class="btns" id="genres"></div><div class="btns" style="margin-top:14px"><button id="rndClose">Annullér</button></div></dialog>
+<dialog id="random" class="dlg" aria-labelledby="rndT"><h2 id="rndT">Tilfældig sang</h2><p>Vælg en genre, så laver Blokbeat en hel sang med intro, vers og omkvæd. Den erstatter din nuværende sang, men Fortryd giver den tilbage. Bagefter kan du ændre én del ad gangen med Lav delen om.</p><div class="btns" id="genres"></div><div class="btns" style="margin-top:14px"><button id="rndClose">Annullér</button></div></dialog>
 <dialog id="small" aria-labelledby="smallT"><h2 id="smallT">Blokbeat er bedst på en stor skærm</h2><p>Gitteret, mixeren og optagelsen har brug for plads. Åbn Blokbeat på en computer for at få den bedste oplevelse.</p><form method="dialog"><button class="prim">Fortsæt alligevel</button></form></dialog>
 
 <script>
@@ -347,6 +347,7 @@ function cleanSong(o){
     const b=obj(o.pbars)[id], nm=text(obj(o.pnames)[id],16); if(typeof b==='number') pbars[id]=int(b,1,32,2); if(nm) pnames[id]=nm; }
   const out={v:1,bpm:num(o.bpm,50,200,100),swing:num(o.swing,0,60,0),root:int(o.root,0,11,0),scale:typeof o.scale==='string'&&known(SCALES,o.scale)?o.scale:'minor',bars:int(o.bars,1,32,2),
     cur:ids.includes(o.cur)?o.cur:ids[0],mode:o.mode==='song'?'song':'pattern',song:arr(o.song).filter(id=>ids.includes(id)).slice(0,1000),tracks,patterns,samples,pbars,pnames};
+  if(typeof o.genre==='string'&&known(GENRES,o.genre)) out.genre=o.genre;
   if(typeof o.name==='string') out.name=o.name.slice(0,60);
   return out;
 }
@@ -379,11 +380,11 @@ function rowsFor(tid){
   for (let p=t.hi;p>=t.lo;p--) if (sc.includes(((p-P.root)%12+12)%12)) rows.push({p,label:NAMES[p%12]+(Math.floor(p/12)-1),tonic:(p-P.root)%12===0});
   return rows;
 }
-function snapToScale(){
+function snapToScale(pts=Object.values(P.patterns)){
   const sc=SCALES[P.scale][1];
-  for (const pt of Object.values(P.patterns)) for (const tid of PITCHED) {
-    const seen=new Set();
-    pt[tid]=pt[tid].map(n=>{let p=n.p,d=0;while(!sc.includes(((p-P.root)%12+12)%12)){d=d<=0?-d+1:-d;p=n.p+d}return{...n,p}}).filter(n=>{const k=n.p+'/'+n.s;if(seen.has(k))return false;seen.add(k);return true});
+  for (const pt of pts) for (const tid of PITCHED) {
+    const seen=new Set(), t=TRACKS.find(t=>t.id===tid);
+    pt[tid]=pt[tid].map(n=>{let p=n.p,d=0;while(!sc.includes(((p-P.root)%12+12)%12)){d=d<=0?-d+1:-d;p=n.p+d}while(p<t.lo)p+=12;while(p>t.hi)p-=12;return{...n,p}}).filter(n=>{const k=n.p+'/'+n.s;if(seen.has(k))return false;seen.add(k);return true});
   }
 }
 // Hvert mønster kan have sin egen længde (P.pbars[id] takter); ellers gælder P.bars. Navne ligger i P.pnames.
@@ -918,22 +919,22 @@ const PROGS={ // akkordrundgange som skalatrin, én akkord pr. takt: v vers, c o
 const RHY={calm:[[[0,4],[6,2],[8,6]],[[2,2],[4,4],[10,4]],[[0,6],[8,3],[12,3]],[[4,2],[6,2],[8,6]],[[0,2],[2,2],[4,6]]],
   hook:[[[0,3],[3,3],[6,4],[12,2],[14,2]],[[0,4],[4,2],[6,6],[14,2]],[[0,2],[2,2],[4,2],[6,4],[12,4]],[[0,6],[6,6],[12,4]],[[2,2],[4,2],[6,2],[8,6]]],
   reply:[[[0,8]],[[0,4],[4,8]],[[0,3],[3,9]],[[2,2],[4,8]]]};
-function randomSong(gid){
+// fix: toneart, lyde og lilletromme, der skal beholdes, når kun én del af en sang laves om
+function composer(gid,fix={}){
   const R=Math.random, pick=a=>a[Math.floor(R()*a.length)], chance=x=>R()<x, G=GENRES[gid];
-  const minor=chance(G.minor), scale=minor?'minor':'major', hs=SCALES[scale][1], root=Math.floor(R()*12), pools=PROGS[scale];
+  const scale=fix.scale||(chance(G.minor)?'minor':'major'), dur=scale==='major'||scale==='pmaj', hs=SCALES[scale==='dorian'?scale:dur?'major':'minor'][1], root=fix.root??Math.floor(R()*12), pools=PROGS[dur?'major':'minor'];
   const deg=k=>root+12*Math.floor(k/7)+hs[((k%7)+7)%7];                                  // skalatrin (0 = grundtone) -> MIDI-tone
   const fit=(k,lo)=>{ while(deg(k)<lo) k+=7; while(deg(k-7)>=lo) k-=7; return k; };      // samme trin i oktaven fra lo
   const inChord=(k,d)=>[0,2,4].includes((((k-d)%7)+7)%7), near=(k,d)=>{ for(const x of [0,1,-1,2,-2]) if(inChord(k+x,d)) return k+x; return k; };
   const prog={v:pick(pools.v),b:pick(pools.b)}; prog.c=pick(pools.c.filter(c=>c.join()!==prog.v.join()));
-  const inst={drums:pick(G.kit),bass:pick(G.bass),keys:pick(G.keys),melody:pick(G.mel)}; inst.keys2=pick(G.keys2.filter(i=>i!==inst.keys));
-  const back=pick(G.back), kV=pick(G.k), kC=pick(G.kc), bassR=pick(G.br), keysR=pick(G.kr), sus=chance(.5);
+  const inst={drums:pick(G.kit),bass:pick(G.bass),keys:pick(G.keys),melody:pick(G.mel)}; inst.keys2=pick(G.keys2.filter(i=>i!==inst.keys)); Object.assign(inst,fix.inst);
+  const back=fix.back??pick(G.back), kV=pick(G.k), kC=pick(G.kc), bassR=pick(G.br), keysR=pick(G.kr), sus=chance(.5);
   // Melodi: ét motiv på to takter til verset og ét, højere og mere markant, til omkvædet
   const motif=(first,up)=>{ const rh=[pick(first),pick(RHY.reply)], base=fit(0,58)+up; let k=base+pick([0,2,4]);
     return rh.map(b=>b.map(([s,l],j)=>{ if(j||b!==rh[0]) k+=pick([-1,-1,1,1,1,0,2,-2]); if(k>base+7) k-=2; if(k<base) k+=2; return {s,l,k}; })); };
   const mot={v:motif(RHY.calm,0),c:motif(G.hook?RHY.hook:RHY.calm.concat(RHY.hook.slice(3)),4),b:motif(RHY.calm,2)};
-  const uniq=[...new Set(G.form)], id=Object.fromEntries(uniq.map((x,i)=>[x,LETTERS[i]])), patterns={}, pbars={}, pnames={};
-  for(const key of uniq){
-    const [name,bars,e,part]=PART[key], out=blankPattern(), end=key==='outro', start=key==='intro', N=bars*16; let center=64;
+  return {G,scale,root,inst,part(key,bars=PART[key][1]){
+    const [,,e,part]=PART[key], out=blankPattern(), end=key==='outro', start=key==='intro', N=bars*16; let center=64;
     const add=(t,p,s,l,v=1)=>{ if(e===1&&v===2) v=1; if(s<N) out[t].push({p,s,l:Math.min(l,N-s),v,i:inst[t]}); };
     for(let b=0;b<bars;b++){
       const o=b*16, last=b===bars-1, d=end&&last?0:prog[part][b%4], next=end&&b===bars-2?0:prog[part][(b+1)%4];
@@ -972,11 +973,26 @@ function randomSong(gid){
         notes.forEach(({s,l,k},j)=>{ const strong=s%4===0||l>=4||j===notes.length-1; let q=strong?near(k,d):k; if(b%4===2&&j===notes.length-1&&chance(.5)) q=near(q+2,d);
           while(deg(q)<60) q+=7; while(deg(q)>91) q-=7; add('melody',deg(q),o+s,l,s%4===0?(e>2?2:1):1); }); }
     }
-    const L=id[key]; patterns[L]=out; pbars[L]=bars; pnames[L]=name;
-  }
-  const tracks=Object.fromEntries(TRACKS.map(t=>[t.id,{...trackDefaults(t),inst:inst[t.id]||trackDefaults(t).inst}])); tracks.melody.vol=.8; tracks.keys2.vol=.5;
-  return {v:1,bpm:Math.round(G.bpm[0]+R()*(G.bpm[1]-G.bpm[0])),swing:G.swing,root,scale,bars:8,cur:'A',mode:'song',song:G.form.map(x=>id[x]),tracks,patterns,pbars,pnames,samples:P.samples};
+    return out;
+  }};
 }
+function randomSong(gid){
+  const {G,scale,root,inst,part}=composer(gid), uniq=[...new Set(G.form)], id=Object.fromEntries(uniq.map((x,i)=>[x,LETTERS[i]])), patterns={}, pbars={}, pnames={};
+  for(const key of uniq){ const L=id[key]; patterns[L]=part(key); [pnames[L],pbars[L]]=PART[key]; }
+  const tracks=Object.fromEntries(TRACKS.map(t=>[t.id,{...trackDefaults(t),inst:inst[t.id]||trackDefaults(t).inst}])); tracks.melody.vol=.8; tracks.keys2.vol=.5;
+  return {v:1,genre:gid,bpm:Math.round(G.bpm[0]+Math.random()*(G.bpm[1]-G.bpm[0])),swing:G.swing,root,scale,bars:8,cur:'A',mode:'song',song:G.form.map(x=>id[x]),tracks,patterns,pbars,pnames,samples:P.samples};
+}
+// Laver kun det valgte mønster om i en tilfældig sang (P.genre). Toneart, tempo, længde, lyde og egne lyde beholdes, og resten af
+// sangen røres ikke. Navnet afgør, hvilken slags del det bliver; et ukendt navn giver et vers
+const partKey=nm=>{ nm=(nm||'').toLowerCase(); return Object.keys(PART).find(k=>PART[k][0].toLowerCase()===nm)||[[/intro/,'intro'],[/outro|slut/,'outro'],[/omkv|chorus|refr/,'kor'],[/bro|bridge/,'bro'],[/build/,'build'],[/drop/,'drop'],[/break/,'brk']].find(([re])=>re.test(nm))?.[1]||'vers'; };
+function remakePart(){
+  const G=GENRES[P.genre], old=pat(), key=partKey(P.pnames[P.cur]), inst={}; if(!G) return;
+  for(const t of ['drums',...PITCHED]){ const n={}; let best=P.tracks[t].inst; for(const x of old[t]) if(x.i&&(n[x.i]=(n[x.i]||0)+1)>(n[best]||0)) best=x.i; inst[t]=best; }   // delens mest brugte lyd
+  const hit=Object.values(P.patterns).flatMap(pt=>pt.drums).find(n=>n.s%16===4&&G.back.includes(n.p));
+  const out=composer(P.genre,{scale:P.scale,root:P.root,inst,back:hit?.p}).part(key,barsOf(P.cur)); snapToScale([out]); out.samples=old.samples; P.patterns[P.cur]=out;
+}
+$('redoPat').onclick=()=>{ if(rec) return toast('Stop optagelsen først'); remember(); remakePart(); const nm=P.pnames[P.cur]||`mønster ${P.cur}`;
+  if(playing) openPat(P.cur); else if(pausedAt===null) setMode('pattern'); renderAll(); persist(); samplesReady(); if(!playing&&pausedAt===null) start(); toast(`Ny udgave af “${nm}”. Tryk igen for en anden, eller Fortryd for den forrige`); };
 let lastGenre='pop';
 $('genres').innerHTML=Object.entries(GENRES).map(([k,g])=>`<button data-g="${k}">${g.name}</button>`).join('')+'<button data-g="">Overrask mig</button>';
 $('rnd').onclick=()=>{ $('random').showModal(); $('genres').querySelector(`[data-g="${lastGenre}"]`).focus(); };
@@ -1017,6 +1033,7 @@ function renderPats(){
   $('pats').querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ openPat(b.dataset.p); renderPats(); layout(); persist(); };
     b.ondragstart=e=>{ e.dataTransfer.setData('text/plain','p:'+b.dataset.p); e.dataTransfer.effectAllowed='copy'; }; });
   const nm=P.pnames[P.cur]||P.cur; $('songAdd').textContent='+ '+nm; $('songAdd').title=`Tilføj mønster ${nm} sidst i sangen`;
+  $('redoPat').hidden=!P.genre;
   if(document.activeElement!==$('patName')) $('patName').value=P.pnames[P.cur]||'';
   $('bars').value=$('pbars').value=barsOf(P.cur);
   renderSong();
@@ -1184,7 +1201,7 @@ async function importFile(f){
   const name=f.name.replace(/\.[^.]+$/,''), ext=(f.name.split('.').pop()||'').toLowerCase();
   try{
     const ab=await f.arrayBuffer();
-    if (ext==='mid'||ext==='midi'){ remember(); const cut=importMidi(ab); P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret.`+cut); return; }
+    if (ext==='mid'||ext==='midi'){ remember(); const cut=importMidi(ab); delete P.genre; P.name=name; renderAll(); persist(); toast(`MIDI-filen “${name}” er importeret.`+cut); return; }
     if (ext==='json'){ const o=JSON.parse(new TextDecoder().decode(ab)); if(o&&!o.name&&!/^blokbeat(-song)?$/i.test(name)) o.name=name.replace(/-song$/i,''); await loadProject(o); toast(`Projektet “${name}” er åbnet`); return; }
     ensureAudio(); const b=await ctx.decodeAudioData(ab); remember(); addSample(b,name.slice(0,40)); pick('samples'); persist(); toast(`“${name}” er tilføjet sporet Egne lyde`);
   }catch(err){ console.error(err); toast(`${f.name} kunne ikke importeres`); }

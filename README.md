@@ -15,6 +15,28 @@ Blokbeat er en tidlig prototype af [Niels Kragbak](https://nkragbak.github.io/pr
 - **Del sang** lægger hele sangen (uden optagelser) i linket efter `#`, så intet bliver sendt til en server.
 - Sange gemmes i browserens localStorage. Optagede lyde gemmes i browserens IndexedDB og følger med i projektfiler.
 
+## Test
+
+Testene ligger i `test/` og åbner appen i en rigtig browser (Chromium via Playwright). De skal bruge Node og en engangsinstallation, som ikke bliver en del af projektet:
+
+```bash
+npm install --no-save --no-package-lock playwright && npx playwright install chromium
+```
+
+Kør dem alle (ca. et minut):
+
+```bash
+node test/run.js
+```
+
+Eller kun nogle af dem, fx:
+
+```bash
+node test/run.js deling sange
+```
+
+`test/data/` indeholder sange og links fra tidligere versioner. De må ikke laves om, for de viser, at brugernes gamle sange stadig kan åbnes. MP3-eksport og lyden af musikken bliver ikke testet.
+
 ## Udgivelse
 
 Siden udgives med GitHub Pages fra `main`-branchen (Settings → Pages → Deploy from a branch → `main` / `(root)`).
